@@ -10,7 +10,7 @@ use crate::admin;
 use crate::balance;
 use crate::errors::VaultError;
 use crate::events;
-use crate::vault::{VaultContract, VaultContractClient, CONTRACT_VERSION};
+use crate::vault::{VaultContract, VaultContractClient, CONTRACT_VERSION, INTERFACE_VERSION};
 
 const RAMP_KEY: Symbol = symbol_short!("rate_rmp");
 const FEE_OVERRIDE_KEY: Symbol = symbol_short!("tok_fee");
@@ -31,6 +31,16 @@ pub struct RateRamp {
 pub struct TokenFeeOverride {
     pub deposit_fee_bps: Option<u32>,
     pub unstake_fee_bps: Option<u32>,
+}
+
+/// Both version numbers reported by `get_contract_version` (issue #1014).
+/// `interface_version` is the on-chain interface / event-schema version;
+/// `crate_version` is the Rust crate version. See `docs/VERSIONING.md`.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct ContractVersionInfo {
+    pub interface_version: String,
+    pub crate_version: String,
 }
 
 // ── Rate ramp storage helpers (issue #540) ──────────────────────────────────
@@ -352,9 +362,13 @@ impl VaultContract {
     }
 
     // ── Issue #538: Read-only contract version query ─────────────────────────
-
-    /// Read-only contract version query returning the build-time `CONTRACT_VERSION` (issue #538).
-    pub fn get_contract_version(env: Env) -> String {
-        String::from_str(&env, CONTRACT_VERSION)
+    /// Read-only query returning both the interface version and the crate
+    /// version (issues #538, #1014). See `docs/VERSIONING.md`.
+    pub fn get_contract_version(env: Env) -> ContractVersionInfo {
+        ContractVersionInfo {
+            interface_version: String::from_str(&env, INTERFACE_VERSION),
+            crate_version: String::from_str(&env, CONTRACT_VERSION),
+        }
     }
+
 }

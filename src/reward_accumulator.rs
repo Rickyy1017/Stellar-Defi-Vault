@@ -2,6 +2,14 @@
 //!
 //! Replaces per-position sequential reward iteration with an O(1) global accumulator index.
 //!
+//! # Zero-supply emissions policy (issue #1019)
+//!
+//! When `total_shares == 0`, emissions **do not accrue**. The elapsed ledgers
+//! are skipped and the reward pool keeps the funds. There is no banked idle
+//! balance and no retroactive payout to the next depositor: `stake` settles
+//! the accumulator before minting shares, so an empty-supply window is
+//! consumed (last-accumulator-ledger advanced) without moving the global index.
+//! Rate schedules continue from the configured rate for subsequent depositors.
 //! # Scaling Constant & Headroom Analysis
 //! - Scale factor: `ACCUMULATOR_SCALE = 1_000_000_000_000` (1e12).
 //! - Precision: Supports sub-stroop precision down to 1e-12 stroops, eliminating dust loss.

@@ -75,8 +75,11 @@ The compile-time entrypoint snapshot for the runbook is
    `pause(SecurityIncident, message)` from the admin. Verify with `is_paused()`
    and confirm the `paused`/`grd_paus` event.
 3. Remember: `pause` blocks both deposits and withdrawals. Do not promise that
-   normal exits remain available. `emergency_withdraw(user)` is a
-   break-glass principal-only exit available only while paused; it forfeits
+   normal exits remain available. `emergency_withdraw(user)` is the
+   **guaranteed exit** and a break-glass principal-only path available only
+   while paused. It reads only the pool mode, the user's position, and core
+   counters — no oracles, hooks, strategies, routers, or governance — so a
+   failure of any optional subsystem cannot block this path. It forfeits
    accrued rewards and is not a substitute for investigating token-transfer
    risk.
 4. Stop discretionary admin actions and preserve the signer audit trail. Do

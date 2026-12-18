@@ -1,0 +1,19 @@
+name: Issue reference
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
+permissions:
+  contents: read
+  issues: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    steps:
+      # Run the checker from the trusted base, including for fork PRs.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - run: python3 scripts/issue_checks.py reference
+        env:
+          GH_TOKEN: ${{ github.token }}

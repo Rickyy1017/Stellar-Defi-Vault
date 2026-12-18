@@ -46,6 +46,10 @@ pub(crate) const MAX_STAKE_HISTORY: u32 = 5;
 pub(crate) const MAX_CHANGELOG_ENTRIES: u32 = 10;
 
 pub(crate) const CONTRACT_VERSION: &str = "0.1.0";
+/// On-chain interface / event-schema version (issue #1014).
+/// Bumped independently of `CONTRACT_VERSION` on any interface or event
+/// schema change. See `docs/VERSIONING.md`.
+pub(crate) const INTERFACE_VERSION: &str = "1.0.0";
 pub(crate) const BOOST_BPS_BASE: u32 = 10_000;
 pub(crate) const MAX_BOOST_TIERS: u32 = 5;
 pub(crate) const MAX_BATCH_ENTRIES: u32 = 20;
@@ -411,6 +415,10 @@ impl VaultContract {
 
         // Issue #488: cap the user's total position, not just this deposit.
         crate::max_deposit_cap::enforce(&env, &user, amount);
+
+        // Issue #1019: settle the global accumulator before minting shares so
+        // an empty-supply window is skipped (not credited to the next depositor).
+        crate::reward_accumulator::update_global_accumulator(&env)?;
 
         let total_shares = balance::get_total_shares(&env);
         let total_deposited = balance::get_total_deposited(&env);
@@ -884,7 +892,10 @@ impl VaultContract {
     ///   returned and the rewards forfeited.
     pub fn emergency_withdraw(env: Env, user: Address) -> Result<i128, VaultError> {
         user.require_auth();
-        balance::apply_scheduled_unpause_if_due(&env);
+        // Minimal-footprint exit (issue #1020): read only the pool mode, the
+        // user's position, and core counters. Do not touch optional subsystems
+        // (scheduled unpause, hooks, oracles, strategies, routers, governance)
+        // so a failure there can never block the guaranteed exit.
         if !Self::paused(&env) {
             return Err(VaultError::VaultPaused);
         }

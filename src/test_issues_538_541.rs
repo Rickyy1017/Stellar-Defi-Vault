@@ -7,7 +7,7 @@ use soroban_sdk::{
     token, Address, Env, String, Symbol, TryFromVal,
 };
 
-use crate::vault::{VaultContract, VaultContractClient, CONTRACT_VERSION};
+use crate::vault::{VaultContract, VaultContractClient, CONTRACT_VERSION, INTERFACE_VERSION};
 
 fn create_token<'a>(
     env: &Env,
@@ -290,6 +290,8 @@ fn test_token_fee_override_applied_in_unstake() {
 fn test_get_contract_version_returns_expected_constant() {
     let f = Fixture::new();
     let version = f.vault.get_contract_version();
-    assert_eq!(version, String::from_str(&f.env, CONTRACT_VERSION));
-    assert_eq!(version, String::from_str(&f.env, "0.1.0"));
+    assert_eq!(version.crate_version, String::from_str(&f.env, CONTRACT_VERSION));
+    assert_eq!(version.crate_version, String::from_str(&f.env, "0.1.0"));
+    assert_eq!(version.interface_version, String::from_str(&f.env, INTERFACE_VERSION));
+}
 }

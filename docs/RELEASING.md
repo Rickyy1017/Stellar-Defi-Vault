@@ -7,6 +7,40 @@
 - `Cargo.lock` committed (it already is; never remove it from version control).
 - Completed testnet release-candidate (RC) soak (see below) before tagging a mainnet release.
 
+## Release Branches and Hotfixes
+
+Once a release is deployed, fixes must be applied without shipping unfinished
+features that are on `main`.
+
+### `release/x.y` branches
+
+- Cut `release/x.y` from the `vX.Y.0` tag (or the release commit).
+- The branch is frozen except for **cherry-picked** fixes.
+- CI runs the **full suite** on `release/**` branches (same jobs as `main`).
+
+### Cherry-pick rules
+
+Only **security and correctness** fixes may be backported:
+
+- Allowed: security patches, arithmetic/accounting bugs, panics, data-loss fixes.
+- Not allowed: features, refactors, dependency bumps (unless required for a security fix), docs-only changes.
+- Each cherry-pick is its own commit with the original message plus `(cherry picked from commit ...)`.
+
+### Hotfix flow
+
+1. Fix on `main` first (or on `release/x.y` when `main` has diverged incompatibly).
+2. Cherry-pick the fix onto `release/x.y`.
+3. Tag the hotfix as `vX.Y.Z+1` (patch on that release line).
+4. Record the Wasm SHA-256 hash of the hotfix artifact in the release notes.
+5. Deploy and soak per the patch/hotfix duration in the RC table below.
+
+### Tag naming and Wasm hash recording
+
+- Tags stay `vX.Y.Z`. Hotfixes increment `Z` on the release line (`v1.2.1`, `v1.2.2`, …).
+- Release notes must include the Wasm hash: `sha256sum` of the uploaded `.wasm`.
+- Draft notes for hotfixes reference the `release/x.y` branch and the cherry-picked commit.
+
+
 ## Release-Candidate (RC) Testnet Soak
 
 Every release must be deployed to Stellar Testnet as a release candidate (`vX.Y.Z-rc.N`) and run under scripted load for a fixed soak window before tagging `vX.Y.Z` for mainnet.

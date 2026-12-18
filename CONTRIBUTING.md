@@ -98,3 +98,23 @@ declaration, and a section for any deferred work. The essentials:
 ## Questions?
 
 Open a [GitHub Discussion](../../discussions) or ask in the [Drips Discord](https://discord.gg/BakDKKDpHF).
+
+### Issue references and duplicate checks
+
+Include a closing line such as `Closes #123`, `Fixes #123` or `Resolves #123`
+in the PR description for each issue. Each must be open in this repository
+and either unassigned or assigned to the PR author. Maintainers can apply
+`no-issue` to exempt a PR. Use plain references for related work.
+
+New issues are compared with open issues and those closed in the last 90 days.
+The bot suggests up to three matches without closing anything. Reapply
+`duplicate-check` to rerun. The repository variable `DUPLICATE_THRESHOLD`
+defaults to 0.65. Scores use token overlap (75% title and 25% summary, or
+title alone if a summary is absent).
+
+For an offline batch check, run
+`python3 scripts/issue_checks.py batch drafts.json existing.json`.
+Both files are JSON arrays of objects with title and body (or summary).
+Existing issues also need number, and for closed issues state and closed_at
+in UTC ISO format. Each draft is also compared with earlier drafts.
+Run `python3 -B scripts/test_issue_checks.py` to test the checks.
