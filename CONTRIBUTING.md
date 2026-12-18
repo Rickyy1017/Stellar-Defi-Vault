@@ -28,6 +28,21 @@ cd stellar-defi-vault
 cargo build
 ```
 
+### Pre-commit hooks (#1015)
+
+Formatting, linting, typos, and shellcheck run automatically before each
+commit via [pre-commit](https://pre-commit.com):
+
+```bash
+pip install pre-commit   # or: brew install pre-commit
+pre-commit install
+pre-commit run --all-files
+```
+
+The devcontainer runs `pre-commit install` for you. Hooks cover `cargo fmt --check`,
+`cargo clippy` on changed crates, `typos`, `shellcheck` on `scripts/*.sh`, and
+gitleaks. CI runs the same set so local and remote agree.
+
 ### Running Tests
 
 ```bash
@@ -52,7 +67,33 @@ The compiled `.wasm` file will be at `target/wasm32-unknown-unknown/release/stel
 4. Wait to be **assigned** before starting work — do not open a PR before assignment.
 5. Fork the repo, create a branch named `fix/<issue-number>-short-description` or `feat/<issue-number>-short-description`.
 6. Open a PR with `Closes #<issue-number>` in the description so the Drips bot can track it.
-7. Respond promptly to review feedback — the Wave window is short.
+7. Sign off every commit (see **DCO Sign-off** below).
+8. Respond promptly to review feedback — the Wave window is short.
+
+## DCO Sign-off (#1009)
+
+Every commit must carry a `Signed-off-by` line certifying you have the right
+to submit the work under the project license (Developer Certificate of Origin).
+
+Use `git commit -s` to add the line automatically:
+
+```bash
+git commit -s -m "fix(scope): description"
+```
+
+If you forgot, amend the last commit (or rebase) and add the trailer:
+
+```bash
+git commit --amend -s --no-edit
+# or for an older commit:
+git rebase -i HEAD~N   # mark commit as edit, then:
+git commit --amend -s --no-edit
+git rebase --continue
+```
+
+The DCO check runs on every PR. Bot commits (Dependabot, GitHub Actions) are
+exempt. The DCO-versus-CLA decision is recorded in
+[`docs/adr/0006-dco-sign-off.md`](docs/adr/0006-dco-sign-off.md).
 
 ## Code Style
 

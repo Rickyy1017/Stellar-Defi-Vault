@@ -1,0 +1,153 @@
+# Automate the GitHub Project board from repository events (#1010).
+#
+# New issues land in Backlog. Assignment moves an item to In Progress,
+# an opened PR to In Review, and merge/close to Done. Unassigned stale
+# issues return to Backlog. Complexity and Area single-select fields are
+# filled from labels.
+#
+# Required repository configuration:
+#   variables.PROJECT_URL         — Projects v2 URL (https://github.com/orgs/.../projects/N)
+#   variables.PROJECT_ID          — Projects v2 node ID (PVT_...)
+#   variables.STATUS_FIELD_ID     — Status field node ID (PVTSSF_...)
+#   variables.COMPLEXITY_FIELD_ID — Complexity field node ID
+#   variables.AREA_FIELD_ID       — Area field node ID
+#   secrets.PROJECT_TOKEN         — PAT (or App token) with project scope
+#
+# Status option names expected on the Status field:
+#   Backlog | In Progress | In Review | Done
+# Complexity options: Low | Medium | High
+# Area options: Docs | CI | Contracts | Tooling
+
+name: Project Board
+
+on:
+  issues:
+    types: [opened, assigned, unassigned, labeled, closed, reopened]
+  pull_request:
+    types: [opened, closed, reopened]
+  schedule:
+    # Unassigned stale issues return to Backlog (#1010).
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+env:
+  GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+  PROJECT_ID: ${{ vars.PROJECT_ID }}
+  STATUS_FIELD_ID: ${{ vars.STATUS_FIELD_ID }}
+  COMPLEXITY_FIELD_ID: ${{ vars.COMPLEXITY_FIELD_ID }}
+  AREA_FIELD_ID: ${{ vars.AREA_FIELD_ID }}
+
+jobs:
+  add-issue:
+    name: Add issue to Backlog
+    if: github.event_name == 'issues' && github.event.action == 'opened'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add to project
+        uses: actions/add-to-project@v1.0.2
+        with:
+          project-url: ${{ vars.PROJECT_URL }}
+          github-token: ${{ secrets.PROJECT_TOKEN }}
+
+      - uses: actions/checkout@v7
+      - name: Set Backlog and label fields
+        env:
+          ISSUE_NODE_ID: ${{ github.event.issue.node_id }}
+          LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          bash .github/scripts/project_board.sh status "$ISSUE_NODE_ID" "Backlog"
+          bash .github/scripts/project_board.sh fields "$ISSUE_NODE_ID" "$LABELS"
+
+  move-on-assign:
+    name: Assignment → In Progress
+    if: github.event_name == 'issues' && github.event.action == 'assigned'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set In Progress
+        env:
+          ISSUE_NODE_ID: ${{ github.event.issue.node_id }}
+        run: bash .github/scripts/project_board.sh status "$ISSUE_NODE_ID" "In Progress"
+
+  move-on-unassign:
+    name: Unassign → Backlog
+    if: github.event_name == 'issues' && github.event.action == 'unassigned'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set Backlog when nobody is assigned
+        env:
+          ISSUE_NODE_ID: ${{ github.event.issue.node_id }}
+          ASSIGNEE_COUNT: ${{ github.event.issue.assignees && length(github.event.issue.assignees) || 0 }}
+        run: |
+          set -euo pipefail
+          if [ "${ASSIGNEE_COUNT}" = "0" ]; then
+            bash .github/scripts/project_board.sh status "$ISSUE_NODE_ID" "Backlog"
+          fi
+
+  update-fields-on-label:
+    name: Labels → complexity / area
+    if: github.event_name == 'issues' && github.event.action == 'labeled'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fill project fields from labels
+        env:
+          ISSUE_NODE_ID: ${{ github.event.issue.node_id }}
+          LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
+        run: bash .github/scripts/project_board.sh fields "$ISSUE_NODE_ID" "$LABELS"
+
+  move-on-pr:
+    name: PR opened → In Review
+    if: github.event_name == 'pull_request' && github.event.action == 'opened'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set In Review on PR and linked issue
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NODE_ID: ${{ github.event.pull_request.node_id }}
+        run: |
+          set -euo pipefail
+          bash .github/scripts/project_board.sh status "$PR_NODE_ID" "In Review"
+          issue_num=$(printf '%s\n' "${PR_BODY:-}" | grep -oiE 'closes #[0-9]+' | head -n1 | grep -oE '[0-9]+' || true)
+          if [ -n "${issue_num:-}" ]; then
+            issue_node=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${issue_num}" --jq .node_id)
+            bash .github/scripts/project_board.sh status "$issue_node" "In Review"
+          fi
+
+  move-on-close:
+    name: Merge/close → Done
+    if: (github.event_name == 'issues' || github.event_name == 'pull_request') && github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set Done
+        env:
+          ITEM_NODE_ID: ${{ github.event.issue.node_id || github.event.pull_request.node_id }}
+        run: bash .github/scripts/project_board.sh status "$ITEM_NODE_ID" "Done"
+
+  stale-to-backlog:
+    name: Stale unassigned → Backlog
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Return unassigned stale issues to Backlog
+        env:
+          STALE_DAYS: 14
+        run: |
+          set -euo pipefail
+          cutoff=$(date -u -d "${STALE_DAYS} days ago" +%Y-%m-%dT%H:%M:%SZ)
+          gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&since=${cutoff}&per_page=100" --paginate \
+            --jq '.[] | select(.pull_request == null) | select(.assignee == null) | [.node_id, .number, .updated_at] | @tsv' \
+            | while IFS=$'\t' read -r node_id number updated_at; do
+                echo "Stale unassigned issue #${number} (updated ${updated_at}) → Backlog"
+                bash .github/scripts/project_board.sh status "$node_id" "Backlog"
+              done

@@ -13,7 +13,7 @@
       "extensions": ["rust-lang.rust-analyzer", "tamasfe.even-better-toml"]
     }
   },
-  "postCreateCommand": "rustc --version && cargo --version && stellar --version && rustup target list --installed",
+  "postCreateCommand": "rustc --version && cargo --version && stellar --version && rustup target list --installed && pip install --user pre-commit && pre-commit install",
   "mounts": [
     "source=stellar-defi-vault-cargo-registry,target=/usr/local/cargo/registry,type=volume"
   ]

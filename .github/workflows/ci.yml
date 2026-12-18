@@ -342,6 +342,33 @@ jobs:
       - name: Check symbol_short literals
         run: python3 scripts/check_symbol_short.py
 
+  # Mirrors the typos hook in .pre-commit-config.yaml (#1015) so local and
+  # remote checks agree.
+  typos:
+    name: Typos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: crate-ci/typos@v1.29.4
+
+  # Mirrors the shellcheck hook in .pre-commit-config.yaml (#1015).
+  shellcheck:
+    name: Shellcheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Lint shell scripts
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(find scripts -name '*.sh' -print)
+          if [ "${#scripts[@]}" -eq 0 ]; then
+            echo "No shell scripts found."
+            exit 0
+          fi
+          shellcheck "${scripts[@]}"
+
   docs:
     name: Rustdoc
     runs-on: ubuntu-latest

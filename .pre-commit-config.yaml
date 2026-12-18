@@ -1,12 +1,17 @@
-# Optional pre-commit hooks for Stellar-Defi-Vault (#851).
+# Pre-commit hooks for Stellar-Defi-Vault (#1015).
 #
 # Install pre-commit (https://pre-commit.com) and run:
 #   pre-commit install          # wire up the git hook
 #   pre-commit run --all-files  # scan the full tree once
 #
+# Fast hooks (fmt, typos, shellcheck, gitleaks) run on every commit.
+# Clippy is scoped to changed Rust files so ordinary commits stay quick;
+# the full `--all-targets` pass remains in CI (.github/workflows/ci.yml).
+#
 # The gitleaks hook here mirrors the CI job in
 # .github/workflows/secret-scan.yml so developers catch secrets locally
-# before pushing.
+# before pushing. CI runs the same fmt/clippy/typos/shellcheck set so
+# local and remote agree.
 repos:
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.18.4
@@ -14,3 +19,32 @@ repos:
       - id: gitleaks
         name: Detect secrets with gitleaks
         args: ["--config", ".gitleaks.toml", "--redact"]
+
+  - repo: https://github.com/crate-ci/typos
+    rev: v1.29.4
+    hooks:
+      - id: typos
+        name: Check spelling with typos
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.10.0.1
+    hooks:
+      - id: shellcheck
+        name: Lint shell scripts with shellcheck
+        files: ^scripts/.*\.sh$
+
+  - repo: local
+    hooks:
+      - id: cargo-fmt
+        name: cargo fmt --check
+        entry: cargo fmt --check
+        language: system
+        files: \.rs$
+        pass_filenames: false
+
+      - id: cargo-clippy
+        name: cargo clippy (changed crates)
+        entry: cargo clippy --all-targets -- -D warnings -A missing_docs
+        language: system
+        files: \.rs$
+        pass_filenames: false

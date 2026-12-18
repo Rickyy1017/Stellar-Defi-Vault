@@ -24,6 +24,7 @@ accident.
 | [0003](./0003-fee-routing.md) | Fee routing order | Accepted |
 | [0004](./0004-gating-precedence.md) | Gating precedence for pool states | Accepted |
 | [0005](./0005-two-step-admin-transfer.md) | Two-step admin transfer | Accepted |
+| [0006](./0006-dco-sign-off.md) | DCO sign-off enforcement | Accepted |
 
 ## When a change needs an ADR
 
