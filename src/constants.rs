@@ -15,12 +15,16 @@ pub(crate) const BPS_DENOMINATOR_U32: u32 = BPS_DENOMINATOR as u32;
 
 /// Approximate Stellar ledgers in one day, assuming the protocol's 5-second
 /// ledger-close target (86,400 seconds / 5 seconds per ledger).
+///
+/// Close time is not fixed; see `docs/TIME.md` for the variance assumption and
+/// conversion helpers (`scripts/time.ts`).
 pub(crate) const LEDGERS_PER_DAY: u32 = 17_280;
 
 /// Approximate Stellar ledgers in one 7-day week at the 5-second target.
-/// Used for weekly windows and forecast horizons.
+/// Used for weekly windows and forecast horizons. See `docs/TIME.md`.
 pub(crate) const LEDGERS_PER_WEEK: u32 = LEDGERS_PER_DAY * 7;
 
 /// Approximate Stellar ledgers in one 365-day year at the 5-second target.
 /// This is the annualization unit used by reward-rate calculations.
+/// See `docs/TIME.md`.
 pub(crate) const STELLAR_LEDGERS_PER_YEAR: u32 = LEDGERS_PER_DAY * 365;

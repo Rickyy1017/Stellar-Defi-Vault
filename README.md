@@ -480,6 +480,11 @@ See [Issues](../../issues) for the full list, including those tagged **`Stellar 
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for setup instructions and the Wave contribution workflow.
 
+Community health files:
+
+- [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) — expected behavior and enforcement
+- [.github/SUPPORT.md](./.github/SUPPORT.md) — where to ask questions versus where to report bugs
+
 ## Storage
 
 See [docs/STORAGE.md](./docs/STORAGE.md) for the full audit of which Soroban

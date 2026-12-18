@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Support and questions
+    url: https://github.com/Rickyy1017/Stellar-Defi-Vault/blob/main/.github/SUPPORT.md
+    about: Questions, usage help, and community channels — see SUPPORT.md before opening an issue.
+  - name: GitHub Discussions
+    url: https://github.com/Rickyy1017/Stellar-Defi-Vault/discussions
+    about: Ask questions and discuss design with the community.
+  - name: Security vulnerability
+    url: https://github.com/Rickyy1017/Stellar-Defi-Vault/security/advisories/new
+    about: Report security issues privately via GitHub Security Advisories.
