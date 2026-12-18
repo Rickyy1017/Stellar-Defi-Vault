@@ -7,7 +7,9 @@
     "soak-testnet": "tsx scripts/soak-testnet.ts",
     "fee-bump-deposit": "tsx scripts/fee-bump-deposit.ts",
     "vaultctl": "tsx scripts/vaultctl.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "export-history": "node --import tsx scripts/export-history.ts",
+    "test:rpc": "node --import tsx --test scripts/rpc.test.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "14.3.0"

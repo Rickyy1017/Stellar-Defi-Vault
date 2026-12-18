@@ -13,6 +13,7 @@ import {
   Transaction,
   TransactionBuilder,
   nativeToScVal,
+  xdr,
   rpc,
 } from "@stellar/stellar-sdk";
 
@@ -39,6 +40,10 @@ export async function buildAndSubmitDeposit(
 ): Promise<DepositResult> {
   const networkPassphrase = req.networkPassphrase ?? Networks.TESTNET;
   const server = new rpc.Server(req.rpcUrl);
+  const network = await server.getNetwork();
+  if (network.passphrase !== networkPassphrase) {
+    throw new Error("The RPC endpoint does not match the configured Stellar network.");
+  }
   const account = await server.getAccount(req.userPublicKey);
   const contract = new Contract(req.contractId);
 
@@ -51,13 +56,14 @@ export async function buildAndSubmitDeposit(
         "deposit",
         nativeToScVal(req.userPublicKey, { type: "address" }),
         nativeToScVal(req.amount, { type: "i128" }),
+        xdr.ScVal.scvVoid(),
       ),
     )
     .setTimeout(60)
     .build();
 
   const prepared = await server.prepareTransaction(rawTx);
-  const signedInnerXdr = await req.signTransaction(prepared.toXDR());
+  const signedInnerXdr = await req.signTransaction(prepared.toXdr());
 
   if (req.sponsorshipMode === "fee-bump") {
     if (!req.sponsorEndpoint) {
@@ -79,10 +85,13 @@ export async function buildAndSubmitDeposit(
     return { mode: "fee-bump", hash: payload.hash };
   }
 
-  const signedTx = TransactionBuilder.fromXDR(signedInnerXdr, networkPassphrase) as Transaction;
-  const sent = await server.sendTransaction(signedTx);
+  const signedTx = TransactionBuilder.fromXdr(signedInnerXdr, networkPassphrase) as Transaction;
+  const hash = Array.from(signedTx.hash(), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const unknown = `Submission status is unknown. Check transaction ${hash} before retrying.`;
+  const sent = await server.sendTransaction(signedTx).catch(() => { throw new Error(unknown); });
   if (sent.status === "ERROR") {
     throw new Error(`Transaction submission failed: ${JSON.stringify(sent.errorResult)}`);
   }
-  return { mode: "none", hash: sent.hash };
+  if (sent.status !== "PENDING" && sent.status !== "DUPLICATE") throw new Error(unknown);
+  return { mode: "none", hash };
 }

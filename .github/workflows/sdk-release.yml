@@ -1,0 +1,33 @@
+name: Publish vault SDK
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]*"
+
+jobs:
+  publish:
+    if: github.repository == 'Rickyy1017/Stellar-Defi-Vault'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.94.0
+        with:
+          targets: wasm32v1-none
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          cache: npm
+          cache-dependency-path: packages/sdk/package-lock.json
+      - run: cargo install --locked stellar-cli --version 26.0.0
+      - run: stellar contract build --locked --package stellar-defi-vault --features vault-wasm
+      - working-directory: packages/sdk
+        run: |
+          npm ci
+          npm run generate
+          npm run build
+          npm run docs
+          npm publish --provenance --access public

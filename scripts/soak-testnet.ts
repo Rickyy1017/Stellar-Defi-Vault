@@ -30,6 +30,7 @@ import {
   rpc,
   scValToNative,
 } from "@stellar/stellar-sdk";
+import { RpcClient, TransactionStatusUnknown } from "./rpc.js";
 
 type ActionKind = "deposit" | "claim" | "withdraw";
 
@@ -190,7 +191,7 @@ function pickAction(hasDeposited: boolean): ActionKind {
 }
 
 async function submitContractCall(
-  server: rpc.Server,
+  server: RpcClient,
   contract: Contract,
   signer: Keypair,
   networkPassphrase: string,
@@ -209,24 +210,12 @@ async function submitContractCall(
   const prepared = await server.prepareTransaction(tx);
   prepared.sign(signer);
 
-  const sent = await server.sendTransaction(prepared);
-  if (sent.status === "ERROR") {
-    throw new Error(`sendTransaction(${method}) failed: ${JSON.stringify(sent.errorResult)}`);
-  }
+  await server.submit(prepared);
 
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const result = await server.getTransaction(sent.hash);
-    if (result.status === "SUCCESS") return;
-    if (result.status === "FAILED") {
-      throw new Error(`Transaction ${sent.hash} (${method}) FAILED`);
-    }
-    await sleep(1_500);
-  }
-  throw new Error(`Timed out waiting for ${method} tx ${sent.hash}`);
 }
 
 async function checkHealthAndSolvency(
-  server: rpc.Server,
+  server: RpcClient,
   contract: Contract,
   probePublicKey: string,
   networkPassphrase: string,
@@ -285,7 +274,7 @@ function formatReleaseNotesSummary(stats: SoakStats, passed: boolean): string {
 }
 
 async function runSoak(args: SoakArgs): Promise<void> {
-  const server = new rpc.Server(args.rpcUrl);
+  const server = new RpcClient(args.rpcUrl);
   const contract = new Contract(args.contractId);
   const signers = args.userSecrets.map((s) => Keypair.fromSecret(s));
   const depositedUsers = new Set<string>();
@@ -323,7 +312,7 @@ async function runSoak(args: SoakArgs): Promise<void> {
           contract,
           signer,
           args.networkPassphrase,
-          "deposit",
+          "stake",
           nativeToScVal(pubKey, { type: "address" }),
           nativeToScVal(amount, { type: "i128" }),
         );
@@ -335,7 +324,7 @@ async function runSoak(args: SoakArgs): Promise<void> {
           contract,
           signer,
           args.networkPassphrase,
-          "claim_rewards",
+          "claim",
           nativeToScVal(pubKey, { type: "address" }),
         );
         stats.claims++;
@@ -346,7 +335,7 @@ async function runSoak(args: SoakArgs): Promise<void> {
           contract,
           signer,
           args.networkPassphrase,
-          "withdraw",
+          "unstake",
           nativeToScVal(pubKey, { type: "address" }),
           nativeToScVal(amount, { type: "i128" }),
         );
@@ -357,6 +346,7 @@ async function runSoak(args: SoakArgs): Promise<void> {
       stats.failed++;
       stats.lastError = (err as Error).message;
       console.error(`[soak] ${action} error for ${pubKey}: ${stats.lastError}`);
+      if (err instanceof TransactionStatusUnknown) throw err;
     }
 
     if (Date.now() - lastHealthCheckMs >= args.healthIntervalMs) {

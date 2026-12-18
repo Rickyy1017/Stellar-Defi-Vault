@@ -621,3 +621,34 @@ The vault supports Stellar native XLM through the canonical Stellar Asset Contra
 To protect meta-transactions and relayer-submitted operations against replay attacks, the vault maintains monotonic per-user nonces (`usr_non`):
 - `get_user_nonce(user)` returns the current expected sequence number (starts at 0).
 - `consume_nonce(user, nonce)` verifies `nonce == current_nonce`, increments the sequence, and refreshes persistent storage TTL. Any reused or out-of-order nonce immediately reverts with `InvalidNonce`.
+
+## Account history export
+
+```sh
+CONTRACT_ID=C... npm run export-history -- --address G... --from 2026-01-01 --to 2026-02-01 > history.csv
+```
+
+The range includes `--from` and excludes `--to`. Use UTC dates or timestamps with an
+explicit time zone. Stdout contains CSV rows with ledger close time, transaction
+hash, token, and signed raw and decimal amounts. The export contains no fiat values.
+It requires a Stellar RPC endpoint that retains the requested dates. Use an archival
+RPC for older activity.
+
+Stderr compares balances and claims reconstructed from retained events with
+`position_of`, the lifetime value exposed by `staking_efficiency_score`, and
+`get_claim_count`. Exit code 2 indicates a mismatch or insufficient evidence.
+Retention gaps, changing share prices, features that change positions outside the
+exported events, and contracts that suppress lifetime totals for inactive positions
+can prevent a match. Review reconciliation before using the CSV for accounting.
+
+The TypeScript SDK's build, API reference, and release instructions are in
+[`packages/sdk`](./packages/sdk/README.md). The
+[wallet example](./examples/frontend/README.md) uses the Stellar Wallets Kit.
+
+### RPC failover for TypeScript scripts
+
+Set `RPC_URLS` to a comma-separated list of same-network endpoints. An explicit
+primary RPC URL still takes precedence. Read requests retry transient failures
+with exponential backoff and jitter. SDK-based write scripts submit a signed
+transaction once and poll its hash. When a write reports **submitted, status
+unknown**, check that hash before starting another write.

@@ -53,6 +53,7 @@
 
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
+import { simulateWithStellar } from "./rpc.js";
 
 // ─────────────────────────────── shared types ───────────────────────────────
 
@@ -99,8 +100,7 @@ function baseCliArgs(ctx: CliContext): string[] {
 
 /** Read-only call: simulates on-chain without ever submitting a transaction. */
 export function simulate(ctx: CliContext, fn: string, fnArgs: string[] = []): string {
-  const args = [...baseCliArgs(ctx), "--send=no", "--", fn, ...fnArgs];
-  return execFileSync("stellar", args, { encoding: "utf8" }).trim();
+  return simulateWithStellar(ctx, ["contract", "invoke", "--id", ctx.contractId, "--source", ctx.identity], fn, fnArgs);
 }
 
 /** Read-only call that returns `null` instead of throwing, for optional probes. */

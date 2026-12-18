@@ -1,0 +1,67 @@
+// Legacy VaultError codes and domain ranges from docs/ERRORS.md.
+const legacy: Readonly<Record<number, string>> = {
+  1: "Not Initialized",
+  2: "Already Initialized",
+  3: "Unauthorized",
+  4: "Zero Amount",
+  5: "Insufficient Shares",
+  6: "Vault Paused",
+  7: "Invalid Token Interface",
+  8: "Arithmetic Error",
+  9: "Withdrawal Limit Exceeded",
+  10: "Invalid Penalty Bps",
+  11: "Below Minimum Stake",
+  12: "Too Many Boost Tiers",
+  13: "Invalid Boost Schedule",
+  14: "Insufficient Reward Pool",
+  15: "Not ADelegate",
+  16: "Cannot Rescue Stake Token",
+  17: "Cannot Rescue Reward Token",
+  18: "Position Not Found",
+  19: "Not Whitelisted",
+  20: "Use Cooldown Flow",
+  21: "Unstake Fee Too High",
+  22: "Batch Too Large",
+  23: "Too Many Stakers",
+  24: "Recipient Already Staking",
+  25: "Campaign Already Active",
+  26: "No Campaign Active",
+  27: "Depositor Cap Reached",
+  28: "Page Size Too Large",
+  29: "Kyc Not Approved",
+  30: "Contract Stopped",
+  31: "Pool Cap Reached",
+  32: "Description Too Long",
+  33: "Non Monotonic Wave Id",
+  34: "Too Many Active Users",
+  35: "Invalid Address",
+  36: "Rate Too High",
+  37: "Max Positions Reached",
+  38: "Max Positions Too High",
+  39: "Batch Kyc Too Large",
+  40: "Invalid Rate",
+  41: "Message Too Long",
+  42: "Epoch Mode Conflict",
+  43: "Vesting Queue Full",
+  44: "Nothing To Withdraw",
+  45: "Epoch Not Finalized",
+  46: "Relayer Not Approved",
+  47: "Not Yield Source",
+  48: "Invalid Hash Length",
+  49: "Pool Shutting Down",
+  50: "No Admin",
+};
+
+const domains: Readonly<Record<number, string>> = {
+  1: "Authentication or authorization",
+  2: "Arithmetic or conversion",
+  3: "Contract state or lifecycle",
+  4: "Governance",
+  5: "Token or transfer",
+};
+
+/** Describe a primary vault contract error. Other contracts may use different codes. */
+export function describeVaultError(code: number): string {
+  const domain = Number.isInteger(code) ? domains[Math.floor(code / 100)] : undefined;
+  return legacy[code] ?? (domain ? `${domain} error (${code})` : `Unknown vault error (${code})`);
+}

@@ -16,8 +16,9 @@ import {
   Transaction,
   TransactionBuilder,
   nativeToScVal,
-  rpc,
+  xdr,
 } from "@stellar/stellar-sdk";
+import { RpcClient } from "./rpc.js";
 
 function requiredEnv(name: string): string {
   const val = process.env[name]?.trim();
@@ -27,12 +28,8 @@ function requiredEnv(name: string): string {
   return val;
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 async function buildUserSignedDeposit(
-  server: rpc.Server,
+  server: RpcClient,
   contractId: string,
   user: Keypair,
   amount: bigint,
@@ -50,6 +47,7 @@ async function buildUserSignedDeposit(
         "deposit",
         nativeToScVal(user.publicKey(), { type: "address" }),
         nativeToScVal(amount, { type: "i128" }),
+        xdr.ScVal.scvVoid(),
       ),
     )
     .setTimeout(60)
@@ -95,7 +93,7 @@ async function main(): Promise<void> {
   const networkPassphrase =
     process.env.NETWORK_PASSPHRASE?.trim() ?? Networks.TESTNET;
 
-  const server = new rpc.Server(rpcUrl);
+  const server = new RpcClient(rpcUrl);
 
   console.log(`Building user-signed deposit (${amount} stroops) for ${user.publicKey()}...`);
   const innerTx = await buildUserSignedDeposit(
@@ -114,24 +112,11 @@ async function main(): Promise<void> {
     networkPassphrase,
   );
 
-  const sent = await server.sendTransaction(feeBumpTx);
-  if (sent.status === "ERROR") {
-    throw new Error(`sendTransaction failed: ${JSON.stringify(sent.errorResult)}`);
-  }
-
-  console.log(`Submitted fee-bump tx ${sent.hash}; waiting for confirmation...`);
-  for (let i = 0; i < 20; i++) {
-    const res = await server.getTransaction(sent.hash);
-    if (res.status === "SUCCESS") {
-      console.log(`Confirmed in ledger ${res.ledger} (hash: ${sent.hash})`);
-      return;
-    }
-    if (res.status === "FAILED") {
-      throw new Error(`Fee-bump transaction ${sent.hash} FAILED`);
-    }
-    await sleep(1_500);
-  }
-  throw new Error(`Timed out waiting for transaction ${sent.hash}`);
+  const confirmed = await server.submit(feeBumpTx);
+  console.log(`Confirmed in ledger ${confirmed.ledger} (hash: ${feeBumpTx.hash().toString("hex")})`);
 }
 
-void main();
+void main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});

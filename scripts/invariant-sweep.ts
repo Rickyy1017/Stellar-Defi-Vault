@@ -27,6 +27,7 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
+import { RpcClient } from "./rpc.js";
 
 interface SweepArgs {
   contractId: string;
@@ -173,7 +174,7 @@ function toBigInt(value: unknown): bigint {
 }
 
 async function simulateCall<T>(
-  server: rpc.Server,
+  server: RpcClient,
   contract: Contract,
   sourceKey: string,
   networkPassphrase: string,
@@ -220,7 +221,7 @@ function decodeScVal(value: unknown): unknown {
 }
 
 async function recomputeFromEvents(
-  server: rpc.Server,
+  server: RpcClient,
   contractId: string,
   startLedger: number,
 ): Promise<EventRecomputation> {
@@ -234,9 +235,11 @@ async function recomputeFromEvents(
   let firstLedger: number | null = null;
   let lastLedger: number | null = null;
 
+  const endLedger = (await server.getLatestLedger()).sequence + 1;
+  if (startLedger >= endLedger) throw new Error("Start ledger is after the latest closed ledger");
   for (;;) {
     const response = await server.getEvents({
-      ...(cursor ? { cursor } : { startLedger }),
+      ...(cursor ? { cursor } : { startLedger, endLedger }),
       filters: [{ type: "contract", contractIds: [contractId] }],
       limit: 200,
     });
@@ -282,11 +285,8 @@ async function recomputeFromEvents(
       }
     }
 
-    const lastEvent = events[events.length - 1];
-    if (!lastEvent?.pagingToken || events.length < 200) {
-      break;
-    }
-    cursor = lastEvent.pagingToken;
+    if (!response.cursor || response.cursor === cursor) break;
+    cursor = response.cursor;
   }
 
   return {
@@ -335,7 +335,7 @@ async function runSweep(args: SweepArgs): Promise<{
   events: EventRecomputation;
   passed: boolean;
 }> {
-  const server = new rpc.Server(args.rpcUrl);
+  const server = new RpcClient(args.rpcUrl);
   const contract = new Contract(args.contractId);
   const checks: CheckResult[] = [];
 

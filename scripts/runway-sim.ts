@@ -31,7 +31,7 @@
  * required; see the README for alternatives.)
  */
 
-import { execFileSync } from "node:child_process";
+import { simulateWithStellar } from "./rpc.js";
 
 // ---------------------------------------------------------------------------
 // Constants shared with the contract (src/vault.rs)
@@ -262,20 +262,11 @@ function invokeReadOnly(
   identity: string,
   fn: string,
 ): string {
-  const cliArgs = [
-    "contract",
-    "invoke",
-    "--id",
-    contractId,
-    "--source",
-    identity,
-    "--network",
-    network,
-    "--send=no",
-    "--",
+  return simulateWithStellar(
+    { network, rpcUrl: process.env.RPC_URL, networkPassphrase: process.env.NETWORK_PASSPHRASE },
+    ["contract", "invoke", "--id", contractId, "--source", identity],
     fn,
-  ];
-  return execFileSync("stellar", cliArgs, { encoding: "utf8" }).trim();
+  );
 }
 
 /** Extracts every digit run (optionally signed) from the CLI's raw output

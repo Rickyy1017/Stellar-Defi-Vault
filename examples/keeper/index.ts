@@ -10,6 +10,7 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
+import { RpcClient, TransactionStatusUnknown } from "../../scripts/rpc.js";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const tasks = ["ttl", "skim", "snapshot", "queue", "compound"] as const;
@@ -52,7 +53,7 @@ export function settings(env: NodeJS.ProcessEnv, args: string[]) {
   const minimum = positive(env.MIN_AMOUNT ?? "1", "MIN_AMOUNT");
   const network = env.NETWORK_PASSPHRASE ?? Networks.TESTNET;
   if (network !== Networks.TESTNET && !env.RPC_URL) throw Error("Set RPC_URL");
-  const server = new rpc.Server(
+  const server = new RpcClient(
     env.RPC_URL ?? "https://soroban-testnet.stellar.org",
   );
   return {
@@ -166,16 +167,8 @@ export async function run(c: Settings, task: Task, user?: string) {
   if (!signer) return "dry-run";
   const tx = rpc.assembleTransaction(plan.tx, plan.sim).build();
   tx.sign(signer);
-  const sent = await server.sendTransaction(tx);
-  if (sent.status !== "PENDING") throw Error("Submission " + sent.status);
-  log("pending", { task, user, hash: sent.hash });
-  for (let i = 0; i < 30; i++) {
-    await sleep(2000);
-    const result = await server.getTransaction(sent.hash);
-    if (result.status === "SUCCESS") return "confirmed";
-    if (result.status === "FAILED") throw Error("Transaction failed");
-  }
-  throw Error("Confirmation timeout");
+  await server.submit(tx);
+  return "confirmed";
 }
 
 async function main() {
@@ -194,6 +187,7 @@ async function main() {
         try {
           log(await run(config, task, user), { task, user });
         } catch (err) {
+          if (err instanceof TransactionStatusUnknown) throw err;
           failed = true;
           const message = err instanceof Error ? err.message : "";
           log("failed", {
@@ -217,4 +211,9 @@ async function main() {
   } while (true);
 }
 
-if (require.main === module) void main();
+if (require.main === module) {
+  void main().catch((error: unknown) => {
+    log("stopped", { reason: error instanceof TransactionStatusUnknown ? error.message : "Unexpected keeper error" });
+    process.exitCode = 1;
+  });
+}

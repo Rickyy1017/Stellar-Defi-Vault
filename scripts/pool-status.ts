@@ -37,7 +37,7 @@
  * `node:child_process`.)
  */
 
-import { execFileSync } from "node:child_process";
+import { simulateWithStellar } from "./rpc.js";
 
 interface PoolStatus {
   timestamp: string;
@@ -169,17 +169,7 @@ fetch pool state at all. See this file's header comment for details.
 }
 
 function invokeReadOnly(args: Args, fn: string): string {
-  const cliArgs = ["contract", "invoke", "--id", args.contractId, "--source", args.identity];
-  if (args.rpcUrl) {
-    cliArgs.push("--rpc-url", args.rpcUrl);
-    if (args.networkPassphrase) {
-      cliArgs.push("--network-passphrase", args.networkPassphrase);
-    }
-  } else {
-    cliArgs.push("--network", args.network);
-  }
-  cliArgs.push("--send=no", "--", fn);
-  return execFileSync("stellar", cliArgs, { encoding: "utf8" }).trim();
+  return simulateWithStellar(args, ["contract", "invoke", "--id", args.contractId, "--source", args.identity], fn);
 }
 
 /** Extracts the last digit run from the CLI's raw output as a string

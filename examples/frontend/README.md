@@ -1,8 +1,18 @@
-# Example Frontend (with Optional Fee-Bump Sponsorship Mode)
+# Example vault deposit
 
-This directory illustrates how a vault frontend integrates optional fee-bump sponsorship so users without XLM can still deposit:
+Run `npm ci` and `npm run dev` from this directory. Open the displayed address
+and choose **Connect wallet**. The Stellar Wallets Kit v2 modal offers Varial
+(formerly Freighter), LOBSTR, xBull, and Albedo.
 
-- `index.html`: Minimal deposit UI with a **Sponsor fees via Fee-Bump Relayer** toggle.
-- `sponsor-mode.ts`: `buildAndSubmitDeposit()` helper supporting `sponsorshipMode: "none" | "fee-bump"`.
+The example defaults to Stellar Testnet at `https://soroban-testnet.stellar.org`.
+Copy `.env.example` to `.env` to configure the public RPC URL and network
+passphrase. Set the wallet to the same network before signing. Some wallets
+support only specific networks.
 
-When `"fee-bump"` is selected, the user signs only the inner `deposit` transaction and posts its base64 XDR to the sponsor relayer endpoint, which wraps it in a `FeeBumpTransaction` as documented in [`docs/SPONSORSHIP.md`](../../docs/SPONSORSHIP.md).
+Enter a vault ID and an amount in the stake token's base units. With fee-bump
+sponsorship selected, the wallet signs the inner deposit and the configured
+relayer receives the signed XDR. See [Fee-bump sponsorship](../../docs/SPONSORSHIP.md).
+
+The production build and wallet API integration were checked locally. Live
+wallet connections and deposit approvals require browser wallets and remain
+untested.

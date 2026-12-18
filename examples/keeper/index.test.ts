@@ -43,7 +43,7 @@ function fixture(values: unknown[], topic?: string) {
         result: { retval: nativeToScVal(values.shift()) },
       };
     },
-    sendTransaction: () => assert.fail("dry run submitted"),
+    submit: () => assert.fail("dry run submitted"),
   });
   return c;
 }

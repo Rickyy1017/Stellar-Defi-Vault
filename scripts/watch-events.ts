@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { retryRpc, rpcUrls } from "./rpc.js";
 import { scValToNative, xdr } from "@stellar/stellar-sdk";
 
 type Rule =
@@ -36,7 +37,8 @@ const ruleNames: Rule[] = [
   "circuit_breaker_trip",
   "low_reward_runway",
 ];
-const rpcUrl = requiredEnv("RPC_URL");
+const endpoints = rpcUrls(process.env.RPC_URL);
+if (!endpoints.length) throw new Error("Configure RPC_URL or RPC_URLS");
 const contractId = requiredEnv("CONTRACT_ID");
 const cursorPath = path.resolve(process.env.CURSOR_FILE ?? ".watch-events-cursor.json");
 const cursorDir = path.dirname(cursorPath);
@@ -211,28 +213,34 @@ async function fetchEvents(cursor: CursorState): Promise<EventsResult> {
   const pagination: { limit: number; cursor?: string } = { limit: pageLimit };
   if (cursor.cursor) pagination.cursor = cursor.cursor;
 
-  const response = await fetch(rpcUrl, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "getEvents",
-      params: {
-        startLedger: cursor.startLedger,
-        filters: [{ type: "contract", contractIds: [contractId], topics: [["*"]] }],
-        pagination,
-      },
-    }),
+  const body = await retryRpc(endpoints, async (url) => {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(10_000),
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "getEvents",
+        params: {
+          ...(cursor.cursor ? {} : { startLedger: cursor.startLedger }),
+          filters: [{ type: "contract", contractIds: [contractId], topics: [["*"]] }],
+          pagination,
+        },
+      }),
+    });
+    if (!response.ok) {
+      throw Object.assign(new Error(`RPC getEvents returned HTTP ${response.status}`), { status: response.status });
+    }
+    const result: unknown = await response.json();
+    if (!isRecord(result)) throw new Error("RPC getEvents returned a malformed response");
+    if (result.error !== undefined) {
+      throw Object.assign(new Error(`RPC getEvents error: ${json(result.error)}`), {
+        code: isRecord(result.error) ? result.error.code : undefined,
+      });
+    }
+    return result;
   });
-  if (!response.ok) {
-    throw new Error(`RPC getEvents returned HTTP ${response.status}`);
-  }
-  const body: unknown = await response.json();
-  if (!isRecord(body)) throw new Error("RPC getEvents returned a malformed response");
-  if (body.error !== undefined) {
-    throw new Error(`RPC getEvents error: ${json(body.error)}`);
-  }
   const result = body.result;
   if (!isRecord(result) || !Array.isArray(result.events) || typeof result.latestLedger !== "number") {
     throw new Error("RPC getEvents response is missing events or latestLedger");

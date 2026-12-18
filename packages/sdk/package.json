@@ -1,0 +1,35 @@
+{
+  "name": "stellar-defi-vault-sdk",
+  "version": "1.0.0",
+  "description": "Typed Soroban client and helpers for the Stellar DeFi Vault",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rickyy1017/Stellar-Defi-Vault.git",
+    "directory": "packages/sdk"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "docs"
+  ],
+  "scripts": {
+    "generate": "node generate.mjs",
+    "build": "tsc -p tsconfig.json",
+    "docs": "typedoc --tsconfig tsconfig.json --out docs src/index.ts"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "14.5.0",
+    "buffer": "6.0.3"
+  },
+  "devDependencies": {
+    "typedoc": "0.28.15",
+    "typescript": "5.7.3"
+  }
+}
