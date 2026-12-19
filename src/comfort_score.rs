@@ -56,18 +56,18 @@ fn set_profile(env: &Env, user: &Address, profile: &UserRiskProfile) {
 }
 
 fn get_pool_lock_days(env: &Env) -> u32 {
-    env.storage().instance().get(&LOCK_DAYS_KEY).unwrap_or(0)
+    env.storage().persistent().get(&LOCK_DAYS_KEY).unwrap_or(0)
 }
 
 fn get_pool_has_slash_risk(env: &Env) -> bool {
     env.storage()
-        .instance()
+        .persistent()
         .get(&SLASH_RISK_KEY)
         .unwrap_or(false)
 }
 
 fn get_pool_audited(env: &Env) -> bool {
-    env.storage().instance().get(&AUDITED_KEY).unwrap_or(false)
+    env.storage().persistent().get(&AUDITED_KEY).unwrap_or(false)
 }
 
 #[cfg_attr(not(feature = "testutils"), contractimpl)]
@@ -92,7 +92,7 @@ impl VaultContract {
     /// `max_lock_days`. Defaults to 0 (no lock) when never configured.
     pub fn set_pool_lock_days(env: Env, days: u32) -> Result<(), VaultError> {
         admin::require_admin(&env)?;
-        env.storage().instance().set(&LOCK_DAYS_KEY, &days);
+        env.storage().persistent().set(&LOCK_DAYS_KEY, &days);
         Ok(())
     }
 
@@ -101,7 +101,7 @@ impl VaultContract {
     pub fn set_pool_slash_risk(env: Env, has_slash_risk: bool) -> Result<(), VaultError> {
         admin::require_admin(&env)?;
         env.storage()
-            .instance()
+            .persistent()
             .set(&SLASH_RISK_KEY, &has_slash_risk);
         Ok(())
     }
@@ -110,7 +110,7 @@ impl VaultContract {
     /// `set_pool_audited`).
     pub fn set_pool_audited(env: Env, audited: bool) -> Result<(), VaultError> {
         admin::require_admin(&env)?;
-        env.storage().instance().set(&AUDITED_KEY, &audited);
+        env.storage().persistent().set(&AUDITED_KEY, &audited);
         Ok(())
     }
 

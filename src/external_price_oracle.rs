@@ -28,6 +28,21 @@ pub trait PriceOracleInterface {
     fn get_price(env: Env, token: Address) -> i128;
 }
 
+/// Ensure `addr` is a contract address (`C...` StrKey) rather than an account address.
+pub fn require_contract_address(_env: &Env, addr: &Address) -> Result<(), VaultFeature2Error> {
+    let s = addr.to_string();
+    let len = s.len() as usize;
+    if len == 0 || len > 64 {
+        return Err(VaultFeature2Error::NotAContract);
+    }
+    let mut buf = [0u8; 64];
+    s.copy_into_slice(&mut buf[..len]);
+    if buf[0] != b'C' {
+        return Err(VaultFeature2Error::NotAContract);
+    }
+    Ok(())
+}
+
 /// Register an oracle contract implementing a standard price-feed interface.
 pub fn set_oracle(env: &Env, oracle: &Address) {
     env.storage().instance().set(&ORACLE_KEY, oracle);
@@ -43,6 +58,7 @@ impl VaultContract {
     /// Admin registers an oracle contract for collateral valuation.
     pub fn set_price_oracle(env: Env, oracle: Address) -> Result<(), VaultFeature2Error> {
         admin::require_admin(&env)?;
+        require_contract_address(&env, &oracle)?;
 
         set_oracle(&env, &oracle);
 

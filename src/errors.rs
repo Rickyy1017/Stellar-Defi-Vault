@@ -958,6 +958,9 @@ pub enum VaultFeature2Error {
     /// Returned by `claim_airdrop()` when the user has no weight at the
     /// snapshot ledger.
     InsufficientStake = 13,
+    /// Returned when an account address is supplied where a contract address
+    /// is required (issue #918).
+    NotAContract = 14,
 }
 
 /// Ninth error enum, for issues #519 (vote-weight delegation) and #520
