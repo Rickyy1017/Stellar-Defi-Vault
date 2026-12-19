@@ -129,6 +129,12 @@ pub fn update_global_accumulator(env: &Env) -> Result<i128, VaultError> {
         let rate_bps = balance::get_reward_rate_bps(env) as i128;
 
         if total_shares > 0 && rate_bps > 0 && elapsed > 0 {
+            let cap = get_total_emission_cap(env);
+            let emitted = get_total_emitted(env);
+            if cap > 0 && emitted >= cap {
+                set_last_accumulator_ledger(env, current_ledger);
+                return Ok(index);
+            }
             // Delta reward per share scaled by ACCUMULATOR_SCALE (1e12):
             // delta = (rate_bps * elapsed * ACCUMULATOR_SCALE) / (BOOST_BPS_BASE * STELLAR_LEDGERS_PER_YEAR)
             let numerator = rate_bps
@@ -181,4 +187,42 @@ pub fn compute_accumulated_reward(env: &Env, user: &Address, shares: i128) -> Re
         .ok_or(VaultError::ArithmeticError)?;
 
     Ok(reward)
+}
+
+/// Set or lower the lifetime emission cap (#791). Once set (> 0), it cannot be raised.
+pub fn set_total_emission_cap(
+    env: &Env,
+    admin: &Address,
+    amount: i128,
+) -> Result<(), VaultError> {
+    crate::admin::require_admin(env, admin)?;
+    if amount <= 0 {
+        return Err(VaultError::InvalidAmount);
+    }
+    let current_cap = get_total_emission_cap(env);
+    if current_cap > 0 && amount > current_cap {
+        return Err(VaultError::InvalidAmount);
+    }
+    env.storage()
+        .instance()
+        .set(&DataKey::TotalEmissionCap, &amount);
+    Ok(())
+}
+
+pub fn get_total_emission_cap(env: &Env) -> i128 {
+    env.storage()
+        .instance()
+        .get(&DataKey::TotalEmissionCap)
+        .unwrap_or(0)
+}
+
+pub fn get_total_emitted(env: &Env) -> i128 {
+    env.storage()
+        .instance()
+        .get(&DataKey::TotalEmitted)
+        .unwrap_or(0)
+}
+
+pub fn get_emission_status(env: &Env) -> (i128, i128) {
+    (get_total_emitted(env), get_total_emission_cap(env))
 }

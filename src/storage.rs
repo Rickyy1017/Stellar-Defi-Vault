@@ -101,6 +101,8 @@ pub enum PositionKey {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum RewardKey {
     RewardRateBps,
+    TotalEmissionCap,
+    TotalEmitted,
     RewardPoolBalance,
     RewardToken,
     TotalRewardsPaid,
@@ -170,6 +172,8 @@ pub enum DataKey {
     TotalDeposited,
     MinStake,
     RewardRateBps,
+    TotalEmissionCap,
+    TotalEmitted,
     RewardPoolBalance,
     BoostSchedule,
     ShareBalance(Address),
