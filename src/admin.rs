@@ -1,6 +1,6 @@
 use crate::errors::{VaultError, VaultSafetyError};
 use crate::storage::{AdminKey, DataKey, StorageKey};
-use soroban_sdk::{symbol_short, Address, Env, Symbol, Vec};
+use soroban_sdk::{symbol_short, Address, Env, Symbol, Val, Vec};
 
 const ADMIN_RENOUNCED_KEY: Symbol = symbol_short!("adm_none");
 const PENDING_ADMIN_KEY: Symbol = symbol_short!("pend_adm");
@@ -11,6 +11,23 @@ pub fn require_admin_as(env: &Env, claimed_admin: &Address) -> Result<(), VaultE
         return Err(VaultError::Unauthorized);
     }
     admin.require_auth();
+    Ok(())
+}
+
+/// Authorizes an admin call bound explicitly to `args` via `require_auth_for_args`
+/// (#917), preventing an authorization signature for one parameter value (e.g.
+/// emission cap or reward rate) from being reused for a different value while
+/// allowing multisig/custom-account flows to bind only the sensitive arguments.
+pub fn require_admin_for_args(
+    env: &Env,
+    claimed_admin: &Address,
+    args: Vec<Val>,
+) -> Result<(), VaultError> {
+    let admin = get_admin(env)?;
+    if &admin != claimed_admin {
+        return Err(VaultError::Unauthorized);
+    }
+    admin.require_auth_for_args(args);
     Ok(())
 }
 
@@ -176,6 +193,23 @@ pub fn clear_emergency_admin(env: &Env) -> Result<(), VaultError> {
 pub fn require_admin(env: &Env) -> Result<(), VaultError> {
     let admin = get_admin(env)?;
     admin.require_auth();
+    Ok(())
+}
+
+/// Authorizes an admin call bound explicitly to `args` via `require_auth_for_args`
+/// (#917), preventing an authorization signature for one parameter value (e.g.
+/// emission cap or reward rate) from being reused for a different value while
+/// allowing multisig/custom-account flows to bind only the sensitive arguments.
+pub fn require_admin_for_args(
+    env: &Env,
+    claimed_admin: &Address,
+    args: Vec<Val>,
+) -> Result<(), VaultError> {
+    let admin = get_admin(env)?;
+    if &admin != claimed_admin {
+        return Err(VaultError::Unauthorized);
+    }
+    admin.require_auth_for_args(args);
     Ok(())
 }
 
