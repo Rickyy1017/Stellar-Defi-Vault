@@ -14,6 +14,7 @@ const STAKE: i128 = 100_000;
 
 struct Fixture<'a> {
     env: Env,
+    admin: Address,
     vault: VaultContractClient<'a>,
     token_admin: token::StellarAssetClient<'a>,
 }
@@ -37,7 +38,7 @@ impl<'a> Fixture<'a> {
         let vault = VaultContractClient::new(&env, &vault_id);
         vault.initialize(&admin, &token_addr, &0_u32, &None, &None);
 
-        Fixture { env, vault, token_admin }
+        Fixture { env, admin, vault, token_admin }
     }
 
     /// Fund a fresh address and stake for it, returning the address.
@@ -130,4 +131,82 @@ fn limit_is_capped_at_fifty() {
     let page = f.vault.list_depositors(&0, &10_000);
     assert_eq!(page.len(), 3);
     assert_eq!(f.vault.get_depositor_count(), 3);
+}
+
+// ── Issue #991: minimum counted position ─────────────────────────────────────
+
+const DUST: i128 = 1_000;
+const ABOVE_MIN: i128 = 500_000;
+const MIN_THRESHOLD: i128 = 100_000;
+
+#[test]
+fn dust_deposit_does_not_count_toward_cap() {
+    let f = Fixture::new();
+    f.vault.set_min_counted_position(&f.admin, &MIN_THRESHOLD);
+
+    // A dust deposit is below the threshold: not counted.
+    f.stake_new(DUST);
+    assert_eq!(f.vault.get_depositor_count(), 0);
+
+    // A qualifying deposit is counted.
+    f.stake_new(ABOVE_MIN);
+    assert_eq!(f.vault.get_depositor_count(), 1);
+}
+
+#[test]
+fn crossing_threshold_upward_increments_count() {
+    let f = Fixture::new();
+    f.vault.set_min_counted_position(&f.admin, &MIN_THRESHOLD);
+
+    // Start below threshold.
+    let alice = f.stake_new(DUST);
+    assert_eq!(f.vault.get_depositor_count(), 0);
+
+    // Top up to reach the threshold.
+    f.token_admin.mint(&alice, &(ABOVE_MIN - DUST));
+    f.vault.stake(&alice, &(ABOVE_MIN - DUST));
+    assert_eq!(f.vault.get_depositor_count(), 1);
+}
+
+#[test]
+fn falling_below_threshold_decrements_count() {
+    let f = Fixture::new();
+    f.vault.set_min_counted_position(&f.admin, &MIN_THRESHOLD);
+
+    // Start above threshold.
+    let alice = f.stake_new(ABOVE_MIN);
+    assert_eq!(f.vault.get_depositor_count(), 1);
+
+    // Partial withdrawal drops below the threshold.
+    let all_shares = f.vault.shares_of(&alice);
+    // Unstake enough to leave only DUST worth of position.
+    let keep_shares = all_shares * DUST / ABOVE_MIN;
+    let remove_shares = all_shares - keep_shares;
+    f.vault.unstake(&alice, &remove_shares);
+    assert_eq!(f.vault.get_depositor_count(), 0);
+}
+
+#[test]
+fn zero_threshold_counts_all_nonzero_positions() {
+    let f = Fixture::new();
+    // Default threshold is 0 — every non-zero position counts.
+    f.stake_new(DUST);
+    f.stake_new(ABOVE_MIN);
+    assert_eq!(f.vault.get_depositor_count(), 2);
+}
+
+#[test]
+fn multiple_dust_wallets_do_not_fill_cap() {
+    let f = Fixture::new();
+    f.vault.set_min_counted_position(&f.admin, &MIN_THRESHOLD);
+
+    // Five dust wallets.
+    for _ in 0..5 {
+        f.stake_new(DUST);
+    }
+    assert_eq!(f.vault.get_depositor_count(), 0);
+
+    // One qualifying depositor.
+    f.stake_new(ABOVE_MIN);
+    assert_eq!(f.vault.get_depositor_count(), 1);
 }

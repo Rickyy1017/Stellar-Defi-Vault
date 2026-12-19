@@ -28,6 +28,10 @@ use crate::vault::VaultContract;
 const LIST_KEY: Symbol = symbol_short!("dep_list");
 /// Persistent key prefix mapping a depositor to its slot: `(SLOT_KEY, user)`.
 const SLOT_KEY: Symbol = symbol_short!("dep_slot");
+/// Instance key for the minimum share balance required to count toward the cap.
+const MIN_COUNTED_KEY: Symbol = symbol_short!("dep_min");
+/// Instance key for the number of positions that meet or exceed the minimum.
+const QUAL_COUNT_KEY: Symbol = symbol_short!("dep_qual");
 
 /// Largest page `list_depositors()` will return; a larger `limit` is clamped.
 pub const MAX_DEPOSITOR_PAGE: u32 = 50;
@@ -116,14 +120,63 @@ fn remove(env: &Env, user: &Address) {
     clear_slot(env, user);
 }
 
+/// The minimum share balance an address must hold to count toward the
+/// depositor cap. Zero means every non-zero position counts (default).
+pub fn get_min_counted_position(env: &Env) -> i128 {
+    env.storage()
+        .instance()
+        .get(&MIN_COUNTED_KEY)
+        .unwrap_or(0)
+}
+
+/// Store a new minimum. Callers are responsible for auth; this function only
+/// writes the value.
+pub fn set_min_counted_position(env: &Env, amount: i128) {
+    env.storage().instance().set(&MIN_COUNTED_KEY, &amount);
+}
+
+/// Number of positions currently at or above `get_min_counted_position()`.
+pub fn qualifying_count(env: &Env) -> u32 {
+    env.storage()
+        .instance()
+        .get(&QUAL_COUNT_KEY)
+        .unwrap_or(0u32)
+}
+
+fn increment_qualifying(env: &Env) {
+    let n: u32 = env.storage().instance().get(&QUAL_COUNT_KEY).unwrap_or(0);
+    env.storage().instance().set(&QUAL_COUNT_KEY, &n.saturating_add(1));
+}
+
+fn decrement_qualifying(env: &Env) {
+    let n: u32 = env.storage().instance().get(&QUAL_COUNT_KEY).unwrap_or(0);
+    env.storage().instance().set(&QUAL_COUNT_KEY, &n.saturating_sub(1));
+}
+
 /// Reconcile the index with a share-balance change from `old` to `new`.
-/// Called from `balance::set_shares`; only the zero/non-zero boundary matters,
-/// so top-ups and partial withdrawals leave the index untouched.
+/// Called from `balance::set_shares`.
+///
+/// Two boundaries are maintained:
+/// - The dense address list tracks the zero/non-zero boundary (all depositors).
+/// - The qualifying count tracks the `min_counted_position` threshold boundary.
+///   Only positions at or above this threshold count toward the depositor cap.
 pub fn track(env: &Env, user: &Address, old: i128, new: i128) {
+    // Update the full depositor list at the zero boundary.
     if old == 0 && new > 0 {
         add(env, user);
     } else if old > 0 && new == 0 {
         remove(env, user);
+    }
+
+    // Update the qualifying count at the min-counted threshold.
+    let min = get_min_counted_position(env);
+    let threshold = if min > 0 { min } else { 1 };
+    let was_qualifying = old >= threshold;
+    let is_qualifying = new >= threshold;
+    if !was_qualifying && is_qualifying {
+        increment_qualifying(env);
+    } else if was_qualifying && !is_qualifying {
+        decrement_qualifying(env);
     }
 }
 
@@ -158,8 +211,12 @@ impl VaultContract {
         page
     }
 
-    /// Read-only: the number of currently indexed depositors.
+    /// Read-only: the number of depositors that count toward the cap.
+    ///
+    /// When `set_min_counted_position` has been called with a value greater
+    /// than zero, only positions at or above that threshold are counted.
+    /// Otherwise every non-zero position counts (the original behaviour).
     pub fn get_depositor_count(env: Env) -> u32 {
-        count(&env)
+        qualifying_count(&env)
     }
 }

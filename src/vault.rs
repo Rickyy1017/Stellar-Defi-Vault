@@ -14212,10 +14212,41 @@ impl VaultContract {
             .unwrap_or(0)
     }
 
-    /// Read-only query for the number of unique depositor addresses that have
-    /// ever deposited into the pool (issue #568).
+    /// Read-only query for the number of depositor addresses that count toward
+    /// the depositor cap (issue #991).
+    ///
+    /// When a minimum counted position has been configured via
+    /// `set_min_counted_position`, only positions at or above that threshold
+    /// are included. Otherwise every non-zero position counts.
     pub fn get_depositor_count(env: Env) -> u32 {
-        Self::depositor_count(&env)
+        crate::vault::depositor_index::qualifying_count(&env)
+    }
+
+    /// Admin: set the minimum share balance a position must hold to count
+    /// toward the depositor cap (issue #991).
+    ///
+    /// Dust wallets that never reach `amount` are ignored by
+    /// `get_depositor_count` and do not consume a cap slot. `0` disables the
+    /// threshold and every non-zero position counts (the default).
+    ///
+    /// # Authorization
+    /// Requires the stored admin to sign.
+    ///
+    /// # Errors
+    /// - `Unauthorized`: caller is not the stored admin.
+    /// - `NotInitialized`: no admin is stored.
+    pub fn set_min_counted_position(
+        env: Env,
+        admin: Address,
+        amount: i128,
+    ) -> Result<(), VaultError> {
+        admin.require_auth();
+        if admin != admin::get_admin(&env)? {
+            return Err(VaultError::Unauthorized);
+        }
+        crate::vault::depositor_index::set_min_counted_position(&env, amount);
+        crate::ttl_management::bump(&env);
+        Ok(())
     }
 
     // ── Issue #523: top-depositor leaderboard ──────────────────────────────
