@@ -204,3 +204,15 @@ mod test_issue_920;
 
 #[cfg(test)]
 mod test_issue_1018;
+
+#[cfg(test)]
+mod test_solvency_report;
+
+#[cfg(test)]
+mod test_admin_abuse_simulation;
+
+#[cfg(test)]
+mod test_operation_order_property;
+
+#[cfg(test)]
+mod test_keeper_idempotency;

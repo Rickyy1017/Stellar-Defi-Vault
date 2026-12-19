@@ -1,0 +1,10 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 15b45a331a1028c1aaecbc97edae5c8ebb2abc1fa2d801af78de21019a3d59d4 # issue #995 operation-order independence regression seed 1
+cc e5bead784c547eefa9a73ac6c669290d8cf56bf3650febb3070a58a598e10039 # issue #995 operation-order independence regression seed 2
+cc 775827a6956f619b24d61f738e40c29659e2af238ccfcc92c133e2122bd7dc2a # issue #995 operation-order independence regression seed 3
+cc 4c97724ea74eac111aab1135b261475a0410097002534587a6891846030ec15b # issue #995 operation-order independence regression seed 4

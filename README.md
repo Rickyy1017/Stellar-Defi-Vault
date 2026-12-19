@@ -99,6 +99,16 @@ in [`docs/SECURITY.md`](docs/SECURITY.md). This section and that document must
 be updated whenever an admin-gated function, role, or admin-controlled
 parameter is added or changed.
 
+The executable abuse simulations in
+[`src/test_admin_abuse_simulation.rs`](src/test_admin_abuse_simulation.rs) feed
+these bounds into the trust model:
+
+| Role | Worst-case calls exercised | Principal-safety result |
+| --- | --- | --- |
+| Admin | Fee ceilings, reward-rate ceiling, blocklist, pause, KYC, withdraw-only mode, rescue/treasury sweep, normal-path withdrawal auth | User shares cannot be withdrawn with admin-only auth. Unstake fees are capped at 20%; claim fees are capped at 5% and apply only to rewards. Blocked/KYC-blocked users can still exit to themselves. Paused users can recover principal via `emergency_withdraw`; withdraw-only exits are fee-free. Stake and reward tokens cannot be rescued or swept through the treasury. |
+| Guardian | `guardian_pause`, reward pause, upgrade cancellation, admin-only entrypoints | Guardian can freeze the pool or reward accrual and cancel a queued upgrade, but cannot unpause, enter withdraw-only mode, block addresses, set an upgrader, or rescue tokens. Principal remains recoverable by its owner, including through `emergency_withdraw` while paused. |
+| Upgrader | Immediate admin upgrade attempt, queued upgrade execution before the delay, admin-only entrypoints | Once an upgrader is configured, the immediate admin `upgrade_wasm` path is rejected. A queued upgrade cannot execute before `UPGRADE_DELAY_LEDGERS` (about two days), must be executed by the configured upgrader, and remains cancellable by the guardian or upgrader. The upgrader has no pause, blocklist, or rescue powers. |
+
 ## Getting Started
 
 ### Dev container (recommended)

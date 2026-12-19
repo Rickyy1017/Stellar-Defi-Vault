@@ -15682,3 +15682,5 @@ pub mod claim_split;
 pub mod insolvency_mode;
 #[path = "recurring_deposit.rs"]
 pub mod recurring_deposit;
+#[path = "solvency_report.rs"]
+pub mod solvency_report;
