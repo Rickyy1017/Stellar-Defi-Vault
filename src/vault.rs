@@ -1867,6 +1867,40 @@ impl VaultContract {
             .ok_or(VaultError::ArithmeticError)
     }
 
+    /// Convert underlying assets to vault shares using floor rounding consistent
+    /// with `deposit` (#820). Returns 0 when `total_shares == 0` or `assets <= 0`.
+    pub fn convert_to_shares(env: Env, assets: i128) -> Result<i128, VaultError> {
+        let total_shares = balance::get_total_shares(&env);
+        if total_shares == 0 || assets <= 0 {
+            return Ok(0);
+        }
+        let total_deposited = balance::get_total_deposited(&env);
+        balance::amount_to_shares_with_decimals(
+            total_shares,
+            total_deposited,
+            assets,
+            balance::get_stake_decimals(&env),
+        )
+        .ok_or(VaultError::ArithmeticError)
+    }
+
+    /// Convert vault shares to underlying assets using floor rounding consistent
+    /// with `preview_redeem` (#820). Returns 0 when `total_shares == 0` or `shares <= 0`.
+    pub fn convert_to_assets(env: Env, shares: i128) -> Result<i128, VaultError> {
+        let total_shares = balance::get_total_shares(&env);
+        if total_shares == 0 || shares <= 0 {
+            return Ok(0);
+        }
+        let total_deposited = balance::get_total_deposited(&env);
+        balance::shares_to_amount_with_decimals(
+            total_shares,
+            total_deposited,
+            shares,
+            balance::get_stake_decimals(&env),
+        )
+        .ok_or(VaultError::ArithmeticError)
+    }
+
     /// Read-only query for pending staking rewards, expressed in reward token
     /// decimals. Internally rewards accrue in stake token precision, so the
     /// result is normalized to the reward token's precision before returning.
