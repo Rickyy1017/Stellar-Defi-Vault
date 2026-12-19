@@ -212,6 +212,8 @@ pub enum DataKey {
     UpgradeHistory(u32),
     // Issue #940: successor pointer for deprecated pools
     SuccessorPool(Address),
+    // Issue #985: time-decaying unstake fee
+    FeeDecayConfig,
 }
 
 /// Issue #42: enum of all admin actions for the audit log.
@@ -393,6 +395,22 @@ pub struct ContractMetadata {
 pub struct ClaimWindow {
     pub claimed_in_window: i128,
     pub window_started_at: u32,
+}
+
+/// Time-decaying unstake fee configuration (issue #985).
+///
+/// The fee starts at `start_bps` for a fresh stake and falls linearly to 0
+/// once the position reaches `decay_ledgers` of age. Any shares older than
+/// `decay_ledgers` exit fee-free. New deposits reset the position age to the
+/// current ledger (simple single-tranche model, documented in issue #985).
+/// When this config is absent the flat `UnstakeFeeBps` applies as before.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct FeeDecayConfig {
+    /// Fee at age 0, in basis points. Max 10 000 (100%).
+    pub start_bps: u32,
+    /// Number of ledgers over which the fee decays to 0.
+    pub decay_ledgers: u32,
 }
 
 /// Dynamic unstake fee model configured via `set_dynamic_fee_config` (issue #213).

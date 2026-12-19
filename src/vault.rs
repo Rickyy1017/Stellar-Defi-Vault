@@ -3079,6 +3079,52 @@ impl VaultContract {
         balance::get_unstake_fee_bps(&env)
     }
 
+    // ── Issue #985: time-decaying unstake fee ─────────────────────────────────
+
+    /// Configure a linearly-decaying unstake fee.
+    ///
+    /// The fee starts at `start_bps` for a fresh stake (age 0) and falls to 0
+    /// once the staker has held for `decay_ledgers`. Shares older than
+    /// `decay_ledgers` are always fee-free. New deposits from the same user
+    /// reset the position age to the current ledger.
+    ///
+    /// Pass `start_bps = 0` to clear the decay config (reverts to the flat fee).
+    /// While a decay config is active it takes precedence over both the flat
+    /// `UnstakeFeeBps` and the utilisation-based `DynamicFeeConfig`.
+    pub fn set_fee_decay(
+        env: Env,
+        admin: Address,
+        start_bps: u32,
+        decay_ledgers: u32,
+    ) -> Result<(), VaultError> {
+        let stored_admin = admin::get_admin(&env)?;
+        if admin != stored_admin {
+            return Err(VaultError::Unauthorized);
+        }
+        admin.require_auth();
+        if start_bps == 0 {
+            balance::clear_fee_decay_config(&env);
+            return Ok(());
+        }
+        if start_bps > BOOST_BPS_BASE {
+            return Err(VaultError::UnstakeFeeTooHigh);
+        }
+        if decay_ledgers == 0 {
+            return Err(VaultError::BelowMinimumStake);
+        }
+        balance::set_fee_decay_config(&env, &crate::storage::FeeDecayConfig { start_bps, decay_ledgers });
+        Ok(())
+    }
+
+    /// Return the decayed fee (in bps) that would be charged if `user`
+    /// withdrew `shares` right now, based solely on their position age and
+    /// the active fee-decay config. Returns 0 when no decay config is set,
+    /// when the position does not exist, or when the holding period has fully
+    /// elapsed.
+    pub fn get_unstake_fee_quote(env: Env, user: Address, _shares: i128) -> i128 {
+        Self::compute_decay_fee_bps_for(&env, &user) as i128
+    }
+
     pub fn get_reward_pool_balance(env: Env) -> i128 {
         balance::get_reward_pool_balance(&env)
     }
@@ -6861,6 +6907,9 @@ impl VaultContract {
         } else if crate::rage_quit::is_active(env) {
             // A rage-quit window is open: exits are fee-free (locks still apply).
             0
+        } else if balance::get_fee_decay_config(env).is_some() {
+            // Issue #985: time-decaying fee takes precedence over both flat and dynamic.
+            Self::compute_decay_fee_bps_for(env, staker)
         } else if balance::get_dynamic_fee_config(env).is_some() {
             Self::compute_dynamic_fee_bps(env)
         } else {
@@ -10653,6 +10702,38 @@ impl VaultContract {
         let fee_span = (config.max_fee_bps - config.base_fee_bps) as u64;
         let extra = fee_span.saturating_mul(progress) / range;
         config.base_fee_bps + extra as u32
+    }
+
+    // ── Issue #985: time-decaying fee helper ──────────────────────────────────
+
+    /// Compute the decayed unstake fee in bps for `user`.
+    ///
+    /// Returns 0 when no decay config is set, when the user has no recorded
+    /// stake-entry ledger, or when the holding period has fully elapsed.
+    fn compute_decay_fee_bps_for(env: &Env, user: &Address) -> u32 {
+        let config = match balance::get_fee_decay_config(env) {
+            Some(c) => c,
+            None => return 0,
+        };
+        let staked_at: u32 = env
+            .storage()
+            .persistent()
+            .get(&DataKey::StakedAtLedger(user.clone()))
+            .unwrap_or(0);
+        if staked_at == 0 {
+            return 0;
+        }
+        let age = env.ledger().sequence().saturating_sub(staked_at);
+        if age >= config.decay_ledgers {
+            return 0;
+        }
+        // Linear interpolation: fee = start_bps * (decay_ledgers - age) / decay_ledgers
+        let remaining = (config.decay_ledgers - age) as u64;
+        let total = config.decay_ledgers as u64;
+        let bps = (config.start_bps as u64)
+            .saturating_mul(remaining)
+            / total;
+        bps as u32
     }
 
     // ── Issue #214: staker reputation score helpers ───────────────────────────

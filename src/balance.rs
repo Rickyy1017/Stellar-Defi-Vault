@@ -1,4 +1,4 @@
-use crate::storage::{ChangelogEntry, ClaimWindow, DataKey, VestingEntry};
+use crate::storage::{ChangelogEntry, ClaimWindow, DataKey, FeeDecayConfig, VestingEntry};
 use soroban_sdk::{symbol_short, Address, Env, Symbol, Vec};
 
 pub fn get_shares(env: &Env, user: &Address) -> i128 {
@@ -867,4 +867,18 @@ pub fn increment_unique_depositors(env: &Env) {
     // Simple increment without deduplication for on-chain efficiency;
     // client-side should track unique depositors.
     env.storage().instance().set(&symbol_short!("uni_dep"), &(count + 1));
+}
+
+// ── Issue #985: time-decaying unstake fee ─────────────────────────────────────
+
+pub fn get_fee_decay_config(env: &Env) -> Option<FeeDecayConfig> {
+    env.storage().instance().get(&DataKey::FeeDecayConfig)
+}
+
+pub fn set_fee_decay_config(env: &Env, config: &FeeDecayConfig) {
+    env.storage().instance().set(&DataKey::FeeDecayConfig, config);
+}
+
+pub fn clear_fee_decay_config(env: &Env) {
+    env.storage().instance().remove(&DataKey::FeeDecayConfig);
 }

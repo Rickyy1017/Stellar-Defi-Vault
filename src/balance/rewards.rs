@@ -5,7 +5,7 @@
 
 use super::positions::assert_non_negative;
 use crate::storage::{
-    AutoConvertConfig, DataKey, DynamicFeeConfig, RateHistoryEntry, RewardTier,
+    AutoConvertConfig, DataKey, DynamicFeeConfig, FeeDecayConfig, RateHistoryEntry, RewardTier,
 };
 use soroban_sdk::{symbol_short, Address, Env, Symbol, Vec};
 
@@ -416,4 +416,18 @@ pub fn set_dynamic_fee_config(env: &Env, config: &DynamicFeeConfig) {
     env.storage()
         .instance()
         .set(&symbol_short!("dyn_fee"), config);
+}
+
+// ── Issue #985: time-decaying unstake fee ─────────────────────────────────────
+
+pub fn get_fee_decay_config(env: &Env) -> Option<FeeDecayConfig> {
+    env.storage().instance().get(&DataKey::FeeDecayConfig)
+}
+
+pub fn set_fee_decay_config(env: &Env, config: &FeeDecayConfig) {
+    env.storage().instance().set(&DataKey::FeeDecayConfig, config);
+}
+
+pub fn clear_fee_decay_config(env: &Env) {
+    env.storage().instance().remove(&DataKey::FeeDecayConfig);
 }
