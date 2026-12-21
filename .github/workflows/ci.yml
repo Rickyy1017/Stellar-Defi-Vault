@@ -349,7 +349,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: crate-ci/typos@v1.29.4
+      - uses: crate-ci/typos@v1.53.0
 
   # Mirrors the shellcheck hook in .pre-commit-config.yaml (#1015).
   shellcheck:

@@ -33,7 +33,7 @@ jobs:
       pull-requests: write
     
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       
       - name: Apply branch protection
         if: inputs.branch_protection == 'true'
@@ -51,7 +51,7 @@ jobs:
       
       - name: Set default labels
         if: inputs.default_labels != ''
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const labels = JSON.parse('${{ inputs.default_labels }}');
