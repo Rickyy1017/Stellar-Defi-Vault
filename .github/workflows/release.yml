@@ -54,7 +54,7 @@ jobs:
         run: cargo cyclonedx --locked --format json --output-file sbom.cdx.json
 
       - name: Install Stellar CLI
-        uses: stellar/stellar-cli@v23.0.1
+        uses: stellar/stellar-cli@v30.1.0
 
       - name: Build SEP-55 metadata
         run: |
@@ -66,7 +66,7 @@ jobs:
             > stellar_defi_vault.wasm.sha256
 
       - name: Attest release WASM
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest-build-provenance@v4
         with:
           subject-name: stellar_defi_vault.wasm
           subject-path: target/wasm32v1-none/release/stellar_defi_vault.wasm
