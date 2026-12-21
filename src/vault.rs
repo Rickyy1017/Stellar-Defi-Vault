@@ -13923,7 +13923,11 @@ impl VaultContract {
             offered_amount: my_amount,
             requested_address: counterparty.clone(),
             requested_amount: their_amount,
-            expires_at: env.ledger().sequence() + duration_ledgers,
+            expires_at: env
+                .ledger()
+                .sequence()
+                .checked_add(duration_ledgers)
+                .ok_or(VaultFeatureError::ArithmeticError)?,
         };
         let offer_key = Self::swap_offer_key(&env, next_id);
         env.storage().instance().set(&offer_key, &offer);

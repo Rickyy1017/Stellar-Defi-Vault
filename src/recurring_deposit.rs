@@ -34,6 +34,8 @@ use crate::vault::VaultContract;
 
 /// Persistent key prefix for a staker's recurring-deposit schedule.
 const REC_KEY: Symbol = symbol_short!("rec_dep");
+/// Recurring schedules are limited to roughly one year.
+const MAX_RECURRING_INTERVAL_LEDGERERS: u32 = 5_256_000;
 
 /// A staker's recurring-deposit schedule (issue #832).
 #[contracttype]
@@ -101,12 +103,17 @@ impl VaultContract {
         if interval_ledgers == 0 {
             return Err(VaultSafetyError::InvalidRecurringInterval);
         }
+        if interval_ledgers > MAX_RECURRING_INTERVAL_LEDGERERS {
+            return Err(VaultSafetyError::InvalidRecurringInterval);
+        }
         if max_executions == 0 {
             return Err(VaultSafetyError::InvalidRecurringExecutions);
         }
 
         let now = env.ledger().sequence();
-        let next_due_ledger = now.saturating_add(interval_ledgers);
+        let next_due_ledger = now
+            .checked_add(interval_ledgers)
+            .ok_or(VaultSafetyError::ArithmeticError)?;
         let rec = RecurringDeposit {
             amount,
             interval_ledgers,
@@ -207,7 +214,9 @@ impl VaultContract {
         ) {
             Ok(shares) => {
                 rec.executions = rec.executions.saturating_add(1);
-                rec.next_due_ledger = now.saturating_add(rec.interval_ledgers);
+                rec.next_due_ledger = now
+                    .checked_add(rec.interval_ledgers)
+                    .ok_or(VaultSafetyError::ArithmeticError)?;
                 if rec.executions >= rec.max_executions {
                     rec.active = false;
                 }
