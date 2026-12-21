@@ -4,6 +4,22 @@ on:
   push:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]*"
+  workflow_dispatch:
+    inputs:
+      deployed_wasm_hash:
+        description: "SHA-256 hash of the deployed WASM"
+        required: true
+        type: string
+      network:
+        description: "Stellar network used for deployed verification"
+        required: false
+        default: "testnet"
+        type: string
+
+permissions:
+  id-token: write
+  contents: write
+  attestations: write
 
 env:
   CARGO_TERM_COLOR: always
@@ -12,9 +28,6 @@ jobs:
   release:
     name: Build, SBOM & Publish
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
     steps:
       - uses: actions/checkout@v7
 
@@ -40,22 +53,41 @@ jobs:
       - name: Generate CycloneDX SBOM
         run: cargo cyclonedx --locked --format json --output-file sbom.cdx.json
 
-      # Wasm build is currently disabled due to dual-contract symbol conflict;
-      # see the TODO in ci.yml. When that is resolved, re-enable the lines below.
-      # - name: Build Wasm release
-      #   run: cargo build --target wasm32-unknown-unknown --release --locked
-      # - name: Compute Wasm SHA-256
-      #   run: |
-      #     sha256sum target/wasm32-unknown-unknown/release/stellar_defi_vault.wasm \
-      #       > stellar_defi_vault.wasm.sha256
+      - name: Install Stellar CLI
+        uses: stellar/stellar-cli@v23.0.1
+
+      - name: Build SEP-55 metadata
+        run: |
+          rustup target add wasm32v1-none
+          stellar contract build \
+            --package stellar-defi-vault \
+            --meta source_repo=github:${{ github.repository }}
+          sha256sum target/wasm32v1-none/release/stellar_defi_vault.wasm \
+            > stellar_defi_vault.wasm.sha256
+
+      - name: Attest release WASM
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-name: stellar_defi_vault.wasm
+          subject-path: target/wasm32v1-none/release/stellar_defi_vault.wasm
+
+      - name: Verify deployed WASM attestation
+        env:
+          DEPLOYED_WASM_HASH: ${{ inputs.deployed_wasm_hash || vars.DEPLOYED_WASM_HASH }}
+          NETWORK: ${{ inputs.network || 'testnet' }}
+        run: |
+          test -n "$DEPLOYED_WASM_HASH" || {
+            echo "::error::DEPLOYED_WASM_HASH is required (workflow input or DEPLOYED_WASM_HASH repository variable)"
+            exit 1
+          }
+          stellar contract info build \
+            --wasm-hash "$DEPLOYED_WASM_HASH" \
+            --network "$NETWORK"
 
       - name: Upload SBOM to release
         uses: softprops/action-gh-release@v3
         with:
           files: |
             sbom.cdx.json
-          # Uncomment when Wasm build is re-enabled:
-          # files: |
-          #   target/wasm32-unknown-unknown/release/stellar_defi_vault.wasm
-          #   stellar_defi_vault.wasm.sha256
-          #   sbom.cdx.json
+            target/wasm32v1-none/release/stellar_defi_vault.wasm
+            stellar_defi_vault.wasm.sha256
