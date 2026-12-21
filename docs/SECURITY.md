@@ -255,6 +255,10 @@ This contract is unaudited. Do not use in production without an independent secu
 
 ## Vulnerability Disclosure Policy
 
+Private reports follow [the vulnerability triage workflow](TRIAGE.md).
+User-impacting incidents require a [post-mortem](postmortem-template.md)
+published within 30 calendar days of resolution.
+
 ### Reporting a vulnerability
 
 **Do not open a public GitHub issue or pull request for a security vulnerability.** Report it privately instead:

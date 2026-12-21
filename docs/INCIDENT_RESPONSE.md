@@ -227,6 +227,9 @@ fund safety. Include the next update time even if there is no new information.
 
 ## Post-incident review template
 
+Use [the post-mortem template](postmortem-template.md). Every user-impacting
+incident requires publication within 30 calendar days of resolution.
+
 - **Incident ID / severity:**
 - **Incident commander / participants:**
 - **Start, detection, containment, and resolution times (UTC):**
