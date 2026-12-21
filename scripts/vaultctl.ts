@@ -590,6 +590,7 @@ interface ParsedArgs {
   from?: string;
   reason: string;
   message: string;
+  unsigned: boolean;
   help: boolean;
 }
 
@@ -615,6 +616,7 @@ function parseArgs(argv: string[]): ParsedArgs {
     configPath: process.env.CONFIG_PATH ?? "config/testnet.toml",
     reason: "Maintenance",
     message: "",
+    unsigned: false,
     help: false,
   };
 
@@ -687,6 +689,9 @@ function parseArgs(argv: string[]): ParsedArgs {
       case "--i-understand":
         args.iUnderstand = true;
         break;
+      case "--unsigned":
+        args.unsigned = true;
+        break;
       default:
         throw new Error(`Unknown argument: ${flag}`);
     }
@@ -724,6 +729,8 @@ Commands:
   fund <amount>              Admin: top up the reward pool (raw base units)
   pause [reason] [message]   Admin: pause the pool
   unpause                    Admin: resume the pool
+  tx build <command> [args]  Build an unsigned multisig transaction envelope
+                             (use --unsigned)
 
 Options (or the matching environment variable):
   --contract-id <id>          $CONTRACT_ID
@@ -738,6 +745,7 @@ Options (or the matching environment variable):
   --message <text>            Pause message (default: empty)
   --dry-run                   Simulate writes but never submit
   --i-understand              Required to submit a mainnet write
+  --unsigned                  Build without submitting (used with tx build)
   --json                      Output JSON instead of a table (--format json)
   -h, --help                  Show this help
 
@@ -746,6 +754,59 @@ Exit codes: 0 success, 1 a parameter diff mismatch, 2 usage/runtime error.
 }
 
 const WRITE_COMMANDS = new Set(["set-rate", "fund", "pause", "unpause"]);
+
+const TX_COMMANDS: Record<string, { fn: string; args: (value: string[]) => string[] }> = {
+  "set-rate": { fn: "set_reward_rate_bps", args: ([bps]) => ["--rate_bps", bps] },
+  fund: { fn: "fund_reward_pool", args: ([amount]) => ["--amount", amount] },
+  pause: { fn: "pause", args: ([reason, message]) => ["--reason", reason ?? "Maintenance", "--message", message ?? ""] },
+  unpause: { fn: "unpause", args: () => [] },
+};
+
+function cmdTxBuild(ctx: CliContext, command: string, positionals: string[]): number {
+  const spec = TX_COMMANDS[command];
+  if (!spec) {
+    console.error(`Unsupported tx build command: ${command}`);
+    return 2;
+  }
+  const fnArgs = spec.args(positionals);
+  const networkArgs = ctx.rpcUrl
+    ? ["--rpc-url", ctx.rpcUrl, ...(ctx.networkPassphrase ? ["--network-passphrase", ctx.networkPassphrase] : [])]
+    : ["--network", ctx.network];
+  const invokeArgs = [
+    "contract", "invoke", "--id", ctx.contractId, "--source", ctx.identity,
+    "--build-only", "--send=no", ...networkArgs, "--", spec.fn, ...fnArgs,
+  ];
+  const envelope = execFileSync("stellar", invokeArgs, { encoding: "utf8" }).trim();
+  const hash = execFileSync("stellar", ["tx", "hash", envelope], { encoding: "utf8" }).trim();
+  const decoded = execFileSync("stellar", ["tx", "decode", envelope], { encoding: "utf8" }).trim();
+  const simulation = execFileSync(
+    "stellar",
+    ["contract", "invoke", "--id", ctx.contractId, "--source", ctx.identity, "--send=no", ...networkArgs, "--", spec.fn, ...fnArgs],
+    { encoding: "utf8" },
+  ).trim();
+  const report = {
+    unsignedEnvelope: envelope,
+    transactionHash: hash,
+    function: spec.fn,
+    arguments: fnArgs,
+    decoded,
+    simulation,
+  };
+  if (ctx.format === "json") {
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    console.log("Unsigned transaction envelope:");
+    console.log(envelope);
+    console.log(`Transaction hash: ${hash}`);
+    console.log(`Function: ${spec.fn}`);
+    console.log(`Arguments: ${fnArgs.join(" ")}`);
+    console.log("Decoded envelope:");
+    console.log(decoded);
+    console.log("Simulation:");
+    console.log(simulation);
+  }
+  return 0;
+}
 
 function run(args: ParsedArgs): number {
   if (args.help) {
@@ -771,6 +832,13 @@ function run(args: ParsedArgs): number {
   }
 
   switch (args.command) {
+    case "tx": {
+      if (args.positionals[0] !== "build" || !args.unsigned) {
+        console.error("Usage: vaultctl tx build <command> [args] --unsigned");
+        return 2;
+      }
+      return cmdTxBuild(ctx, args.positionals[1] ?? "", args.positionals.slice(2));
+    }
     case "status":
       return cmdStatus(ctx);
     case "solvency":
