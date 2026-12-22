@@ -149,10 +149,11 @@ pub enum VaultError {
     /// ended, or the proposal has already been enacted. Also returned by
     /// `enact_proposal()` when the proposal has been vetoed (issue #241).
     BatchKycTooLarge = 39,
-    /// Returned by `set_dynamic_fee_config()` when `base_fee_bps > max_fee_bps`
-    /// or `utilization_threshold_bps` exceeds 10 000 (100%).
+    /// Returned by `set_dynamic_fee_config()` when its basis-point values are
+    /// out of range, and by `set_max_vote_weight_bps()` above 10 000 (100%).
     InvalidRate = 40,
-    /// Custom error message exceeds MAX_ERROR_MESSAGE_LENGTH (150 characters).
+    /// Reserved: custom error messages are not exposed through a public
+    /// entrypoint, so no current call can return this variant.
     MessageTooLong = 41,
 
     /// Returned by epoch-mode entrypoints when the contract is in the wrong mode.
