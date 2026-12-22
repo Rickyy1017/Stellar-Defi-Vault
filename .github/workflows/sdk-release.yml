@@ -16,7 +16,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.94.0
         with:
           targets: wasm32v1-none
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
           registry-url: https://registry.npmjs.org
@@ -55,7 +55,7 @@ jobs:
       - name: Package Rust client
         run: cargo package --locked --allow-dirty --package stellar-defi-vault-client
       - name: Attest packaged crate
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: target/package/stellar-defi-vault-client-*.crate
       - name: Publish to crates.io
