@@ -1,0 +1,121 @@
+name: Prepare Mainnet Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      network:
+        description: "Network for built-in CLI config (mainnet)"
+        required: true
+        default: "mainnet"
+        type: choice
+        options:
+          - mainnet
+      admin_address:
+        description: "Admin address for the unsigned deploy transaction"
+        required: true
+        type: string
+      token_address:
+        description: "Vault token contract address"
+        required: true
+        type: string
+      deployer_public_key:
+        description: "Public key that will sign the deploy transaction offline"
+        required: true
+        type: string
+      salt:
+        description: "Optional 32-byte hex salt for deterministic contract ID"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  prepare-mainnet:
+    name: Build artifacts and unsigned mainnet XDR
+    runs-on: ubuntu-latest
+    environment:
+      name: mainnet-release
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+
+      - name: Install Stellar CLI
+        uses: stellar/stellar-cli@v23.0.1
+
+      - name: Build optimized vault WASM
+        run: |
+          stellar contract build --package stellar-defi-vault
+          sha256sum target/wasm32v1-none/release/stellar_defi_vault.wasm > stellar_defi_vault.wasm.sha256
+          sha256sum -c stellar_defi_vault.wasm.sha256
+
+      - name: Record build metadata
+        run: |
+          {
+            echo "repository=${GITHUB_REPOSITORY}"
+            echo "ref=${GITHUB_REF}"
+            echo "sha=${GITHUB_SHA}"
+            echo "workflow=${GITHUB_WORKFLOW}"
+            echo "run_id=${GITHUB_RUN_ID}"
+            echo "run_attempt=${GITHUB_RUN_ATTEMPT}"
+            echo "network=${{ inputs.network }}"
+            echo "admin_address=${{ inputs.admin_address }}"
+            echo "token_address=${{ inputs.token_address }}"
+            echo "deployer_public_key=${{ inputs.deployer_public_key }}"
+            echo "salt=${{ inputs.salt }}"
+            echo "stellar_cli_version=$(stellar --version)"
+          } > mainnet-release-metadata.txt
+
+      - name: Build unsigned deploy transaction (no signing keys in CI)
+        env:
+          NETWORK: ${{ inputs.network }}
+          ADMIN_ADDRESS: ${{ inputs.admin_address }}
+          TOKEN_ADDRESS: ${{ inputs.token_address }}
+          DEPLOYER_PUBLIC_KEY: ${{ inputs.deployer_public_key }}
+          SALT: ${{ inputs.salt }}
+        run: |
+          set -euo pipefail
+          test "$NETWORK" = "mainnet" || { echo "::error::Only mainnet is supported by this workflow"; exit 1; }
+
+          SALT_ARG=()
+          if [ -n "$SALT" ]; then
+            SALT_ARG=(--salt "$SALT")
+          fi
+
+          stellar contract deploy \
+            --wasm target/wasm32v1-none/release/stellar_defi_vault.wasm \
+            --source-account "$DEPLOYER_PUBLIC_KEY" \
+            --network "$NETWORK" \
+            --build-only \
+            "${SALT_ARG[@]}" \
+            -- \
+            --admin "$ADMIN_ADDRESS" \
+            --token "$TOKEN_ADDRESS" > unsigned-mainnet-deploy.xdr
+
+          # Sanity check: output is non-empty XDR
+          test -s unsigned-mainnet-deploy.xdr
+
+      - name: Attest release WASM
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-name: stellar_defi_vault.wasm
+          subject-path: target/wasm32v1-none/release/stellar_defi_vault.wasm
+
+      - name: Upload mainnet preparation artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mainnet-prepare-${{ github.sha }}
+          path: |
+            target/wasm32v1-none/release/stellar_defi_vault.wasm
+            stellar_defi_vault.wasm.sha256
+            unsigned-mainnet-deploy.xdr
+            mainnet-release-metadata.txt
