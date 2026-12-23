@@ -1,0 +1,62 @@
+name: Deploy Testnet
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]*"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  deploy-testnet:
+    name: Build and deploy to testnet
+    runs-on: ubuntu-latest
+    environment: testnet
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+
+      - name: Install Stellar CLI
+        uses: stellar/stellar-cli@v23.0.1
+
+      - name: Build optimized vault WASM
+        run: |
+          stellar contract build --package stellar-defi-vault
+          sha256sum target/wasm32v1-none/release/stellar_defi_vault.wasm
+
+      - name: Deploy to Stellar testnet
+        env:
+          TESTNET_DEPLOYER_SECRET: ${{ secrets.TESTNET_DEPLOYER_SECRET }}
+          TESTNET_ADMIN_ADDRESS: ${{ secrets.TESTNET_ADMIN_ADDRESS }}
+          TESTNET_TOKEN_ADDRESS: ${{ vars.TESTNET_TOKEN_ADDRESS }}
+        run: |
+          test -n "$TESTNET_DEPLOYER_SECRET" || { echo "::error::TESTNET_DEPLOYER_SECRET is required"; exit 1; }
+          test -n "$TESTNET_ADMIN_ADDRESS" || { echo "::error::TESTNET_ADMIN_ADDRESS is required"; exit 1; }
+          test -n "$TESTNET_TOKEN_ADDRESS" || { echo "::error::TESTNET_TOKEN_ADDRESS is required (set repository/environment variable)"; exit 1; }
+
+          CONTRACT_ID=$(stellar contract deploy \
+            --wasm target/wasm32v1-none/release/stellar_defi_vault.wasm \
+            --source-account "$TESTNET_DEPLOYER_SECRET" \
+            --network testnet \
+            -- \
+            --admin "$TESTNET_ADMIN_ADDRESS" \
+            --token "$TESTNET_TOKEN_ADDRESS")
+
+          echo "Deployed testnet contract: $CONTRACT_ID"
+          printf '%s\n' "$CONTRACT_ID" > testnet-contract-id.txt
+
+      - name: Upload deployment artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: testnet-deployment
+          path: |
+            testnet-contract-id.txt
+            target/wasm32v1-none/release/stellar_defi_vault.wasm

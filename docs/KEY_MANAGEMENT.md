@@ -134,6 +134,12 @@ The contract uses a two-step admin transfer. The current admin proposes the new 
 
 Never rotate directly to an untested address. A bad destination can permanently lock admin operations.
 
+## CI/CD signing policy
+
+- **Mainnet:** no signing keys in CI. Use `.github/workflows/prepare-mainnet.yml` to build/attest and produce an unsigned XDR, then sign and submit offline per [MAINNET_RELEASE.md](./MAINNET_RELEASE.md).
+- **Testnet:** `.github/workflows/deploy-testnet.yml` may use a low-value testnet-only deployer key stored in a protected GitHub environment. Never reuse mainnet keys.
+- **Workflow changes:** `.github/workflows/` requires maintainer review via CODEOWNERS.
+
 ## Key-compromise response checklist
 
 Use this checklist immediately if any role key, seed backup, hardware wallet, or signing workstation is suspected compromised. Follow the [Incident Response Runbook](./INCIDENT_RESPONSE.md) for severity, communications, and evidence handling.

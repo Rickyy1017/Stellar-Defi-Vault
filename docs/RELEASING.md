@@ -112,6 +112,12 @@ and [`.github/release-drafter.yml`](../.github/release-drafter.yml):
   draft release notes, verify the resolved version, and sync `CHANGELOG.md` and
   `Cargo.toml` before tagging or publishing.
 
+## Deployment workflows (CI build, human sign)
+
+- **Testnet (tags):** `.github/workflows/deploy-testnet.yml` deploys on `v*.*.*` tags using a low-value testnet key stored in the protected `testnet` GitHub environment.
+- **Mainnet (manual):** `.github/workflows/prepare-mainnet.yml` is `workflow_dispatch` only, runs in the protected `mainnet-release` environment, and produces the optimized Wasm, SHA-256 hash, attestation, and an unsigned deploy XDR. **No mainnet signing keys in CI.**
+- **Offline signing/submission:** follow [MAINNET_RELEASE.md](./MAINNET_RELEASE.md).
+
 ## Steps
 
 1. **Bump the version** in `Cargo.toml`:
