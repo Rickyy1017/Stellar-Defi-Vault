@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: testnet
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -25,7 +25,7 @@ jobs:
           targets: wasm32v1-none
 
       - name: Install Stellar CLI
-        uses: stellar/stellar-cli@v23.0.1
+        uses: stellar/stellar-cli@v30.1.0
 
       - name: Build optimized vault WASM
         run: |
@@ -54,7 +54,7 @@ jobs:
           printf '%s\n' "$CONTRACT_ID" > testnet-contract-id.txt
 
       - name: Upload deployment artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: testnet-deployment
           path: |
