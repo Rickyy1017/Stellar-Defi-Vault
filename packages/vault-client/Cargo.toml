@@ -11,4 +11,4 @@ repository = "https://github.com/Rickyy1017/Stellar-Defi-Vault"
 crate-type = ["rlib"]
 
 [dependencies]
-soroban-sdk = "=29.0.1"
+soroban-sdk = "=30.1.0"
